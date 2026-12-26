@@ -1,0 +1,123 @@
+name: Publish NetExplain v0.1.0
+on:
+  push:
+    branches: [publish-v0.1.0]
+    paths: ['.github/workflows/publish-v0.1.0.yml']
+permissions: {}
+concurrency:
+  group: netexplain-publish-v0.1.0
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'kasrasafari/netexplain' && github.ref == 'refs/heads/publish-v0.1.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+    env:
+      REPO: kasrasafari/netexplain
+      AUDITED_SHA: 'f26cce15c350a0cfce45e1f0438995867e6353a3'
+      VERIFY_RUN: '52007318212'
+      TAG: v0.1.0
+      GOTOOLCHAIN: local
+      GH_PROMPT_DISABLED: '1'
+    steps:
+      - name: Confirm audited workflow and absence of release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$REPO" --jq .private)" = false
+          test "$(gh api "repos/$REPO/branches/main" --jq .commit.sha)" = "$AUDITED_SHA"
+          gh api "repos/$REPO/actions/runs/$VERIFY_RUN" | jq -e --arg sha "$AUDITED_SHA" '.name == "Verify" and .head_branch == "main" and .head_sha == $sha and .path == ".github/workflows/ci.yml" and .status == "completed" and .conclusion == "success"'
+          gh api --paginate --slurp "repos/$REPO/actions/runs/$VERIFY_RUN/jobs?filter=all&per_page=100" | jq -e --argjson expected '["analysis","native (ubuntu-latest, 1.26.12)","native (ubuntu-latest, stable)","native (windows-latest, 1.26.12)","native (windows-latest, stable)","native (macos-latest, 1.26.12)","native (macos-latest, stable)","vulnerabilities","release-gate"]' '
+            [.[].jobs[]] | group_by(.name) | map(max_by(.run_attempt)) |
+            (map(.name) | sort) == ($expected | sort) and all(.[]; .status == "completed" and .conclusion == "success")'
+          gh api --paginate --slurp "repos/$REPO/releases?per_page=100" | jq -e --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)] | length == 0'
+          gh api "repos/$REPO/git/matching-refs/tags/$TAG" | jq -e --arg ref "refs/tags/$TAG" 'all(.[]; .ref != $ref)'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 'f26cce15c350a0cfce45e1f0438995867e6353a3'
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.26.12'
+          cache: false
+      - name: Build and scan exact audited commit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$AUDITED_SHA"
+          test "$(go env GOVERSION)" = go1.26.12
+          (cd "$RUNNER_TEMP"; go install golang.org/x/vuln/cmd/govulncheck@v1.11.0)
+          go version -m "$(command -v govulncheck)" | grep -E 'mod[[:space:]]+golang.org/x/vuln[[:space:]]+v1\.11\.0([[:space:]]|$)'
+          make vulnerability
+          cd .local/release
+          expected=( netexplain-linux-amd64 netexplain-linux-arm64 netexplain-windows-amd64.exe netexplain-darwin-amd64 netexplain-darwin-arm64 )
+          for name in "${expected[@]}"; do
+            [[ -s "$name" && -f "$name" && ! -L "$name" ]]
+            go version -m "$name" | grep -Fx "$name: go1.26.12"
+            platform="${name#netexplain-}"
+            platform="${platform%.exe}"
+            go version -m "$name" | grep -E "GOOS=${platform%-*}$"
+            go version -m "$name" | grep -E "GOARCH=${platform##*-}$"
+          done
+          test "$(wc -l < SHA256SUMS)" -eq 5
+          diff -u <(printf '%s\n' "${expected[@]}" | sort) <(awk '{print $2}' SHA256SUMS | sort)
+          sha256sum --strict -c SHA256SUMS
+          ./netexplain-linux-amd64 --version
+          cat SHA256SUMS
+      - name: Verify draft assets and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$REPO" --jq .private)" = false
+          test "$(gh api "repos/$REPO/branches/main" --jq .commit.sha)" = "$AUDITED_SHA"
+          gh api "repos/$REPO/actions/runs/$VERIFY_RUN" | jq -e --arg sha "$AUDITED_SHA" '.name == "Verify" and .head_branch == "main" and .head_sha == $sha and .path == ".github/workflows/ci.yml" and .status == "completed" and .conclusion == "success"'
+          gh api --paginate --slurp "repos/$REPO/actions/runs/$VERIFY_RUN/jobs?filter=all&per_page=100" | jq -e --argjson expected '["analysis","native (ubuntu-latest, 1.26.12)","native (ubuntu-latest, stable)","native (windows-latest, 1.26.12)","native (windows-latest, stable)","native (macos-latest, 1.26.12)","native (macos-latest, stable)","vulnerabilities","release-gate"]' '
+            [.[].jobs[]] | group_by(.name) | map(max_by(.run_attempt)) |
+            (map(.name) | sort) == ($expected | sort) and all(.[]; .status == "completed" and .conclusion == "success")'
+          gh api --paginate --slurp "repos/$REPO/releases?per_page=100" | jq -e --arg tag "$TAG" '[.[][] | select(.tag_name == $tag)] | length == 0'
+          gh api "repos/$REPO/git/matching-refs/tags/$TAG" | jq -e --arg ref "refs/tags/$TAG" 'all(.[]; .ref != $ref)'
+          test "$(git rev-parse HEAD)" = "$AUDITED_SHA"
+          cd .local/release
+          sha256sum --strict -c SHA256SUMS
+          assets=( netexplain-linux-amd64 netexplain-linux-arm64 netexplain-windows-amd64.exe netexplain-darwin-amd64 netexplain-darwin-arm64 SHA256SUMS )
+          gh release create "$TAG" --repo "$REPO" --target "$AUDITED_SHA" --draft --title "NetExplain v0.1.0" --notes 'Initial stable release of NetExplain, a local-first network diagnostics CLI.
+          
+          - DNS, IPv4/IPv6, TCP, TLS and bounded HTTP diagnostics with actionable evidence.
+          - TLS certificate identity/expiry checks, redirect reporting without following redirects, and JSON output.
+          - Standalone binaries for Linux amd64/arm64, Windows amd64 and macOS amd64/arm64, built with Go 1.26.12.
+          - All nine Verify jobs passed on the audited commit; fresh official vulnerability scans of sources and binaries passed during this release build.
+          - Verify downloads with SHA256SUMS. Native CI exercised Linux, Windows and macOS runner architectures; cross-builds are not native execution on every architecture.
+          
+          Use only destinations you are authorized to check. See README and SECURITY.md for scope and reporting guidance.'
+          gh release upload "$TAG" "${assets[@]}" --repo "$REPO"
+          release_id=$(gh api --paginate --slurp "repos/$REPO/releases?per_page=100" | jq -er --arg tag "$TAG" --arg sha "$AUDITED_SHA" '[.[][] | select(.tag_name == $tag)] | if length == 1 and .[0].draft and (.[0].prerelease|not) and .[0].target_commitish == $sha then .[0].id else error("Invalid draft") end')
+          verify_assets() {
+            gh api --paginate --slurp "repos/$REPO/releases/$release_id/assets?per_page=100" > "$RUNNER_TEMP/netexplain-remote-assets.json"
+            jq -e --argjson expected '["netexplain-linux-amd64","netexplain-linux-arm64","netexplain-windows-amd64.exe","netexplain-darwin-amd64","netexplain-darwin-arm64","SHA256SUMS"]' '[.[][]] | (map(.name)|sort) == ($expected|sort) and all(.[]; .state == "uploaded" and .size > 0)' "$RUNNER_TEMP/netexplain-remote-assets.json"
+            for name in "${assets[@]}"; do
+              remote=$(jq -er --arg name "$name" '[.[][] | select(.name == $name)] | .[0].digest // ""' "$RUNNER_TEMP/netexplain-remote-assets.json")
+              local_hash=$(sha256sum "$name"); local_hash=${local_hash%% *}
+              if [[ -n "$remote" ]]; then
+                test "$remote" = "sha256:$local_hash"
+              else
+                id=$(jq -er --arg name "$name" '.[][] | select(.name == $name) | .id' "$RUNNER_TEMP/netexplain-remote-assets.json")
+                gh api -H 'Accept: application/octet-stream' "repos/$REPO/releases/assets/$id" > "$RUNNER_TEMP/netexplain-verify-download"
+                cmp "$name" "$RUNNER_TEMP/netexplain-verify-download"
+              fi
+              printf 'Verified remote asset: %s sha256:%s\n' "$name" "$local_hash"
+            done
+          }
+          verify_assets
+          test "$(gh api "repos/$REPO/branches/main" --jq .commit.sha)" = "$AUDITED_SHA"
+          gh api "repos/$REPO/actions/runs/$VERIFY_RUN" | jq -e --arg sha "$AUDITED_SHA" '.head_sha == $sha and .status == "completed" and .conclusion == "success"'
+          # Do not publish if any competing tag appeared or points elsewhere.
+          gh api "repos/$REPO/git/matching-refs/tags/$TAG" | jq -e --arg ref "refs/tags/$TAG" --arg sha "$AUDITED_SHA" 'all(.[]; .ref != $ref or (.object.type == "commit" and .object.sha == $sha))'
+          gh release edit "$TAG" --repo "$REPO" --draft=false --prerelease=false
+          gh api "repos/$REPO/releases/$release_id" | jq -e --arg tag "$TAG" --arg sha "$AUDITED_SHA" '.tag_name == $tag and (.draft|not) and (.prerelease|not) and .target_commitish == $sha'
+          gh api "repos/$REPO/git/ref/tags/$TAG" | jq -e --arg sha "$AUDITED_SHA" '.object.type == "commit" and .object.sha == $sha'
+          verify_assets
+          echo "PUBLIC RELEASE VERIFIED: https://github.com/$REPO/releases/tag/$TAG"
