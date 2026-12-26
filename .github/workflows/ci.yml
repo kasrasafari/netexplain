@@ -1,0 +1,94 @@
+name: Verify
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        go: ['1.26.12', stable]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: Native tests and coverage
+        shell: bash
+        env:
+          GOPROXY: "off"
+          GOTOOLCHAIN: local
+          GOVCS: "*:off"
+          NETEXPLAIN_REQUIRE_LOOPBACK: "1"
+        run: |
+          set -euo pipefail
+          unformatted=$(gofmt -l ./*.go)
+          if [[ -n "$unformatted" ]]; then echo "$unformatted"; exit 1; fi
+          go mod verify
+          go mod tidy -diff
+          go vet ./...
+          go test -count=1 -coverprofile=coverage.out ./...
+          go tool cover -func=coverage.out
+          awk 'NR > 1 {total += $2; if ($3 > 0) hit += $2} END {exit (!total || hit * 100 < total * 90)}' coverage.out
+          CGO_ENABLED=0 go test -count=1 ./...
+          go test -race -count=1 ./...
+
+  analysis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.26.12'
+          cache: false
+      - name: Install pinned development tools outside the application module
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+      - run: bash -n scripts/verify.sh && bash -n scripts/check-vulnerability-result.sh
+      - run: make security
+      - run: make lint
+      - run: make fuzz
+      - run: make cross-build
+      - run: cd .local/release && sha256sum -c SHA256SUMS && ./netexplain-linux-amd64 --version
+
+  vulnerabilities:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.26.12'
+          cache: false
+      - run: cd "$RUNNER_TEMP" && go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+      - run: make vulnerability
+
+  release-gate:
+    needs: [native, analysis, vulnerabilities]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require every job to succeed
+        run: |
+          set -euo pipefail
+          test "${{ needs.native.result }}" = success
+          test "${{ needs.analysis.result }}" = success
+          test "${{ needs.vulnerabilities.result }}" = success
