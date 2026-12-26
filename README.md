@@ -28,6 +28,17 @@ A browser may show the same error page for a missing DNS record, a closed port, 
 | What certificates did the peer send and how does negotiation change with different parameters? | OpenSSL s_client provides a detailed TLS session view. |
 | Which network hops are involved? | Use a path diagnostic such as traceroute or mtr. NetExplain checks the endpoint. |
 
+## Download and open the interactive menu
+
+Download the executable for your platform and `SHA256SUMS` from the
+[release page](https://github.com/kasrasafari/netexplain/releases). Compare the executable's SHA256 with the published manifest before running it.
+
+On Windows, double-click the executable from File Explorer. A console opens and stays open until you choose **00 Exit** or close the window. Select a diagnostic by number, enter an authorized target, and read the results before choosing another option. On Linux and macOS, make the binary executable and run it without arguments in a terminal. You can also use `netexplain menu`.
+
+The menu includes full diagnostics, stage-focused DNS/TCP/TLS/HTTP views, IPv4-only and IPv6-only checks, dual-stack comparison, optional JSON export, timeout settings and help. Focused views run the same bounded full HTTP(S) probe; they are not isolated DNS/TCP/TLS tools. JSON export asks for confirmation and creates a new file in the current folder without overwriting existing files. Only share reports after reviewing their contents.
+
+Colors are enabled for supported terminals (Windows Terminal on Windows); other Windows consoles and `NO_COLOR` use plain text. With redirected input/output, the no-argument invocation prints help instead of waiting for input. All existing CLI commands and exit codes remain available.
+
 ## Install from source
 
 Use a maintained [Go toolchain](https://go.dev/dl/) supporting Go 1.26.12 or newer. Open a terminal at the root of the source tree, where `go.mod` lives. These commands create a standalone executable for the current machine. No third-party Go modules, runtime service, account or administrator privileges are required.
@@ -97,7 +108,7 @@ Overall FAIL  (0.03 ms, transport only)
 - WSL environment indicated. Compare with a native Windows check.
 ```
 
-The same command with `--json` produced the following fields in a separate run. This excerpt omits the findings and per-family arrays for readability. Timing and timestamps vary.
+The v0.1.0 command with `--json` produced the following fields in a separate run. This excerpt omits the findings and per-family arrays for readability. Timing and timestamps vary.
 
 ```json
 {

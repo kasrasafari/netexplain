@@ -1,6 +1,8 @@
 # Security and privacy model
 
-NetExplain runs as an ordinary user and checks one authorized target. It has no listening API, remote backend, telemetry, stored history, cookie jar or updater. Do not expose it as a service for untrusted callers.
+NetExplain runs as an ordinary user and checks one authorized target. It has no listening API, remote backend, telemetry, automatic stored history, cookie jar or updater. Do not expose it as a service for untrusted callers.
+
+The interactive menu uses bounded lines, the same validated options and the same network engine. It does not execute shell commands. JSON reports are written only after explicit confirmation to newly created randomly named files in the current directory; no user-supplied path or overwrite is accepted. File access is governed by the operating system (Windows inherits folder ACLs). Do not choose export in shared or untrusted directories.
 
 ## Destination policy
 

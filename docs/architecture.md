@@ -1,6 +1,8 @@
 # Architecture and JSON v1
 
-The root package builds one process for one target. `main.go` handles arguments, interrupts and output delivery. `target.go` parses the target and enforces address policy. `probe.go` owns connections and timing. `report.go` interprets the evidence and renders text.
+The root package builds one process that checks one target at a time. `main.go` handles arguments, interrupts and output delivery. `target.go` parses the target and enforces address policy. `probe.go` owns connections and timing. `report.go` interprets the evidence and renders text.
+
+Interactive terminals with no arguments open `menu.go`. It reuses the parser, engine and report functions for each independently bounded target, with no background probes or retained history. Focused views filter presentation rather than altering the probe sequence. Explicit JSON export creates a new file only after consent.
 
 ## Diagnostic flow
 

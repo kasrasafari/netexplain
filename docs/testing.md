@@ -16,6 +16,8 @@ go test -run='^$' -fuzz=FuzzTarget -fuzztime=60s -fuzzminimizetime=2s -parallel=
 
 The race detector requires a supported platform with cgo and a compatible C compiler. Integration tests use injected DNS answers, ephemeral certificates and loopback HTTP services. If socket creation is forbidden, protocol fixtures can use net.Pipe and native tests report skips. Set `NETEXPLAIN_REQUIRE_LOOPBACK=1` to require both native families. CI uses that setting.
 
+The menu tests exercise every numbered choice with local fixtures, malformed and oversized input, EOF, output failures, both color modes and explicit JSON export. CLI and menu share the same security policy and diagnostic engine. Real interactive Windows console behavior should also be smoke-tested by double-clicking the release executable.
+
 ## Maintainer workflow
 
 Run Make in a trusted, non-root Linux checkout with Bash, GNU Make, Git, Python 3, a C compiler and the tools listed below. The application has no Python dependency. The Makefile invokes scripts through their interpreters, so ZIP extraction and web upload do not require executable file modes.

@@ -1,6 +1,14 @@
 # Changelog
 
-## v0.1.0 — Unreleased
+## v0.2.0
+
+- Open an interactive numbered diagnostics menu when launched without arguments in a terminal, including Windows double-click.
+- Preserve the existing command-line interface, report schema and exit codes.
+- Add focused stage views, IP-family selection, timeout settings and explicit, non-overwriting JSON export.
+- Bound interactive input and preserve the existing destination, TLS and request policy.
+- Add cross-platform tests for menu selection, output, input limits and report saving.
+
+## v0.1.0
 
 Initial release candidate for a standalone HTTP and HTTPS diagnostic CLI.
 

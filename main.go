@@ -9,27 +9,44 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"runtime"
 	"slices"
 )
 
-const version = "0.1.0"
+const version = "0.2.0"
 
 const usage = `NetExplain — diagnose a single HTTP or HTTPS destination
   netexplain check TARGET [--ipv4 | --ipv6] [--timeout 5s]
                           [--verbose] [--no-color] [--json]
-  netexplain help | version
+  netexplain menu | help | version
+
+Double-click the executable or start it without arguments in a terminal to open the menu.
 
 Bare targets use HTTPS. Use brackets around IPv6 with a port.
 Timeout applies per stage (1ms to 1m). Redirects are never followed.
 Use only for authorized targets. Paths and queries are sent to the service.`
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	d := net.Dialer{}
 	info, err := os.Stdout.Stat()
 	_, noColor := os.LookupEnv("NO_COLOR")
 	color := err == nil && info.Mode()&os.ModeCharDevice != 0 && !noColor && os.Getenv("TERM") != "dumb"
-	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr, color, engine{net.DefaultResolver.LookupNetIP, d.DialContext, nil})
+	e := engine{net.DefaultResolver.LookupNetIP, d.DialContext, nil}
+	args := os.Args[1:]
+	input, inputErr := os.Stdin.Stat()
+	terminal := inputErr == nil && input.Mode()&os.ModeCharDevice != 0 && err == nil && info.Mode()&os.ModeCharDevice != 0
+	if menuRequested(args, terminal) {
+		// Default interrupt handling exits even while waiting for console input.
+		// The menu uses ANSI colors only in terminals that advertise support.
+		if runtime.GOOS == "windows" && os.Getenv("WT_SESSION") == "" {
+			color = false
+		}
+		os.Exit(menu(context.Background(), os.Stdin, os.Stdout, color, e, func(r report) (string, error) {
+			return saveReport(".", r)
+		}))
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	code := run(ctx, args, os.Stdout, os.Stderr, color, e)
 	stop()
 	os.Exit(code)
 }
@@ -50,7 +67,7 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, color bool, 
 	o, err := parse(args[1:])
 	r := newReport()
 	if args[0] != "check" || err != nil {
-		message := "expected check, help or version"
+		message := "expected check, menu (terminal only), help or version"
 		if args[0] == "check" {
 			message = err.Error()
 		}
@@ -64,11 +81,7 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, color bool, 
 		r.Status = "INVALID"
 		r.Errors = append(r.Errors, message)
 	} else {
-		r = e.check(ctx, o)
-		if r.Status != "PASS" && os.Getenv("WSL_DISTRO_NAME") != "" {
-			r.add("WSL", "info", "WSL environment indicated.", "WSL marker present.",
-				"Windows and Linux network paths or trust stores may differ.", "Compare with a native Windows check.")
-		}
+		r = checkedReport(ctx, e, o)
 	}
 	var buf bytes.Buffer
 	if o.json {
@@ -95,4 +108,13 @@ func run(ctx context.Context, args []string, out, stderr io.Writer, color bool, 
 	default:
 		return 1
 	}
+}
+
+func checkedReport(ctx context.Context, e engine, o options) report {
+	r := e.check(ctx, o)
+	if r.Status != "PASS" && os.Getenv("WSL_DISTRO_NAME") != "" {
+		r.add("WSL", "info", "WSL environment indicated.", "WSL marker present.",
+			"Windows and Linux network paths or trust stores may differ.", "Compare with a native Windows check.")
+	}
+	return r
 }
