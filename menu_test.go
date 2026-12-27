@@ -39,16 +39,13 @@ func TestMenuWorkflow(t *testing.T) {
 	for _, color := range []bool{false, true} {
 		var out bytes.Buffer
 		input := "bad\n11\n10\n0s\n10\n1s\n10\n\n1\n\n2\nhttps://user:pass@example.test\n"
-		for _, option := range []string{"01", "02", "03", "04", "05", "06", "07", "08", "09", "09", "09"} {
-			input += option + "\n" + s.URL + "\n"
-			if option == "09" {
-				switch strings.Count(input, "09\n") {
-				case 1:
-					input += "no\n"
-				default:
-					input += "YES\n"
-				}
-			}
+		// A target ending in 09 must not be mistaken for an export menu choice.
+		target := s.URL + "/09"
+		for _, option := range []string{"01", "02", "03", "04", "05", "06", "07", "08"} {
+			input += option + "\n" + target + "\n"
+		}
+		for _, answer := range []string{"no", "YES", "YES"} {
+			input += "09\n" + target + "\n" + answer + "\n"
 		}
 		input += "00\n"
 		saved := 0
