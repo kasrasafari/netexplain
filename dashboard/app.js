@@ -39,6 +39,20 @@ function summary(s, prefix = '') {
   metric(prefix + 'Variation', ms(s.mean_adjacent_variation_ms)); metric(prefix + 'Success', `${s.succeeded}/${s.attempted}`);
   evidence(prefix + `${s.failed} failed operations; ${s.samples.length} recorded observations.`);
 }
+function timeline(samples) {
+  const maximum = Math.max(1, ...samples.filter(s => s.status === 'PASS').map(s => s.duration_ms || 0));
+  samples.forEach((s, i) => {
+    const row = document.createElement('div'); row.className = 'sample-row';
+    const index = document.createElement('span'); index.textContent = `#${i + 1}`;
+    const track = document.createElement('div');
+    if (s.status === 'PASS' && Number.isFinite(s.duration_ms)) {
+      const bar = document.createElement('progress'); bar.max = maximum; bar.value = s.duration_ms;
+      bar.setAttribute('aria-label', `Sample ${i + 1}: ${ms(s.duration_ms)}`); track.append(bar);
+    } else { track.textContent = s.status; track.className = 'sample-failed'; }
+    const value = document.createElement('span'); value.textContent = ms(s.duration_ms);
+    row.append(index, track, value); el('details').append(row);
+  });
+}
 function render(data) {
   el('output').hidden = false; el('summary').replaceChildren(); el('details').replaceChildren();
   el('raw').textContent = JSON.stringify(data, null, 2);
@@ -46,7 +60,11 @@ function render(data) {
   if (data.diagnosis) {
     const d = data.diagnosis;
     metric('Finding', d.code.replaceAll('_', ' ')); metric('Evidence', d.evidence_strength);
-    el('conclusion').textContent = d.next_step; d.evidence.forEach(evidence); el('limitation').textContent = d.limitation;
+    el('conclusion').textContent = d.next_step; d.evidence.forEach(evidence);
+    for (const [label, reports] of [['Subject', data.subject], ['Control', data.control]]) {
+      reports.forEach((r, i) => evidence(`${label} ${i + 1}: DNS ${r.dns.status} · IPv4 ${r.ipv4.status} · IPv6 ${r.ipv6.status}`));
+    }
+    el('limitation').textContent = d.limitation;
   } else if (data.system) {
     summary(data.system, 'System '); summary(data.direct, 'Direct ');
     el('conclusion').textContent = 'Compare successful lookups and latency together. A fast resolver with failed lookups may not be usable.';
@@ -59,7 +77,7 @@ function render(data) {
     el('limitation').textContent = 'User-labeled sequential windows, same endpoint. Other network changes may confound this comparison; no causal or saturation claim.';
   } else {
     summary(data.summary); el('conclusion').textContent = data.metric; el('limitation').textContent = data.limitation;
-    data.summary.samples.forEach((s, i) => evidence(`${i + 1}. ${s.status} · ${ms(s.duration_ms)}`));
+    timeline(data.summary.samples);
   }
 }
 function busy(value) {

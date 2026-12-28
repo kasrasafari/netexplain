@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestDashboardBoundary(t *testing.T) {
@@ -95,5 +97,68 @@ func TestDashboardCancellationAndConcurrency(t *testing.T) {
 	cancel()
 	if code := <-done; code != http.StatusServiceUnavailable {
 		t.Fatal(code)
+	}
+}
+
+// Verify the actual loopback listener, session bootstrap and shutdown rather
+// than only testing the HTTP handler with in-memory requests.
+type dashboardOutput chan string
+
+func (d dashboardOutput) Write(p []byte) (int, error) {
+	d <- string(p)
+	return len(p), nil
+}
+
+func TestDashboardNativeSession(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	ready := make(dashboardOutput, 1)
+	done := make(chan error, 1)
+	go func() { done <- serveDashboard(ctx, ready, engine{}) }()
+	var link string
+	select {
+	case message := <-ready:
+		lines := strings.Split(message, "\n")
+		if len(lines) < 3 {
+			t.Fatal("missing dashboard bootstrap")
+		}
+		link = lines[1]
+	case err := <-done:
+		t.Fatal("dashboard listener failed", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("dashboard listener did not start")
+	}
+	u, err := url.Parse(link)
+	if err != nil || u.Hostname() != "127.0.0.1" || len(u.Fragment) != 64 || u.Scheme != "http" {
+		t.Fatal("invalid private session URL")
+	}
+	secret := u.Fragment
+	u.Fragment = ""
+	client := &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{}}
+	defer client.CloseIdleConnections()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		t.Fatal("dashboard request failed")
+	}
+	body, err := io.ReadAll(io.LimitReader(res.Body, 65536))
+	checkClose(t, res.Body)
+	if err != nil || res.StatusCode != 200 || !strings.Contains(string(body), "NetExplain") || strings.Contains(string(body), secret) {
+		t.Fatal("invalid dashboard page")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal("dashboard shutdown failed", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("dashboard shutdown timed out")
+	}
+	if err := serveDashboard(t.Context(), failingWriter{}, engine{}); err == nil {
+		t.Fatal("expected bootstrap output failure")
 	}
 }
