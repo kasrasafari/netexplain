@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.0
+
+- Add a local graphical dashboard with browser launch and session-only history.
+- Add comparative website diagnostics with repeated evidence and explicit uncertainty.
+- Add DNS resolver comparisons, TCP timing, authorized UDP echo and finite monitoring.
+- Add manual VPN and load comparisons plus opt-in, byte/time-bounded download measurement.
+- Preserve the CLI and existing network destination and TLS protections.
+- Browser-based dashboard, unsigned binaries; no claim of native GUI, link saturation or actual game RTT.
+
 ## v0.2.0
 
 - Open an interactive numbered diagnostics menu when launched without arguments in a terminal, including Windows double-click.

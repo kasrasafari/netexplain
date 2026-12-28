@@ -1,6 +1,6 @@
 # NetExplain 3 development — evidence before attribution
 
-Status: development prototype, not a release. The v0.2.0 CLI contract remains available. Do not merge or publish until the review gates below have passed and the maintainer approves.
+Status: design and methodology record for the v1.0.0 release. The v0.2.0 CLI contract remains available. This document distinguishes automated checks from remaining manual and research validation.
 
 ## Prior work and product differentiation
 
@@ -42,7 +42,7 @@ Median computed over successes, P95 nearest rank, variation mean absolute differ
 
 ## Portable preview distribution
 
-The development branch's Verify workflow packages a Windows x64 ZIP and an all-platform ZIP only after the nine existing jobs succeed. It repeats source and binary vulnerability checks and verifies SHA256. These are short-lived GitHub Actions artifacts, not tagged releases. Login to GitHub may be required to download them. Preview executables are unsigned; do not disable endpoint security or run files with mismatched hashes.
+The development and main branches' Verify workflow packages a Windows x64 ZIP and an all-platform ZIP only after the nine existing jobs succeed. It repeats source and binary vulnerability checks and verifies SHA256. These are short-lived GitHub Actions artifacts, not tagged releases. Login to GitHub may be required to download them. Preview executables are unsigned; do not disable endpoint security or run files with mismatched hashes.
 
 Windows: extract the ZIP, double-click `netexplain-windows-amd64.exe`; the default browser opens a private local dashboard. Keep the console open and close it when done. If automatic open fails, copy the private link from the console. `menu` remains available explicitly. On Linux and macOS, run `netexplain desktop` from a terminal. No native WebView or Wails window is claimed. Native Explorer/browser-launch smoke testing remains a manual gate.
 

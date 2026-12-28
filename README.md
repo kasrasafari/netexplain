@@ -5,7 +5,7 @@
 [![Go 1.26.12+](https://img.shields.io/badge/Go-1.26.12%2B-00ADD8)](go.mod)
 [![Build targets](https://img.shields.io/badge/targets-Linux%20%7C%20Windows%20%7C%20macOS-475569)](#platforms)
 
-NetExplain is a local-first network diagnostic CLI. Give it one HTTP or HTTPS destination and it shows how far the request got, which stage took time, and what to check next.
+NetExplain is a local-first network diagnostic application with a browser-based local graphical dashboard and a command-line interface. It combines bounded network measurements with evidence-based troubleshooting and suggested next steps.
 
 ```sh
 netexplain check https://example.com --verbose
@@ -13,13 +13,13 @@ netexplain check https://example.com --verbose
 
 A browser may show the same error page for a missing DNS record, a closed port, and an expired certificate. NetExplain records evidence for each stage. If the server responds with HTTP 500, the connection worked and the service returned an error. You can see both results.
 
-## NetExplain 3 development preview
+## NetExplain 1.0
 
-This branch is experimental. Existing public releases are unchanged. Build the branch with the supported Go toolchain (`go build .`), then run `netexplain dashboard` and open the private local URL printed by the program. Keep the terminal open; Ctrl+C stops the local service. The dashboard runs only on loopback and requires a per-session credential for probes. It is not yet a native desktop window.
+The graphical dashboard runs in your existing browser and communicates with the executable on loopback using a per-session credential. Keep the terminal open; Ctrl+C stops the local service. No native WebView or bundled browser is provided.
 
 The new dashboard includes paired website troubleshooting, DNS resolver comparison, TCP connection timing, authorized UDP echo, finite monitoring, VPN comparison, and manual/automatic download-load comparisons. The automatic test needs an authorized download URL, consumes at most 16 MiB of payload within 12 seconds, and does not claim link saturation. The app does not configure networking or infer raw packet loss from TCP errors. Use only endpoints you are authorized to measure. See [development methodology and remaining gates](docs/v3-development.md).
 
-**Download preview:** open the [development Verify workflow](https://github.com/kasrasafari/netexplain/actions?query=branch%3Adevelopment-v3), select a successful run and download `NetExplain-v3-Windows-x64` from Artifacts. Sign in if necessary. Unzip, verify the executable against `SHA256SUMS`, then double-click to open the local dashboard. The executable is unsigned. Artifacts expire after 30 days; this is not a permanent public release.
+**Download:** use the [GitHub Releases page](https://github.com/kasrasafari/netexplain/releases) and verify your executable against `SHA256SUMS`. The executables are unsigned. The experimental build artifacts in Actions expire after 30 days.
 
 ## What you can investigate
 
@@ -41,7 +41,7 @@ The new dashboard includes paired website troubleshooting, DNS resolver comparis
 Download the executable for your platform and `SHA256SUMS` from the
 [release page](https://github.com/kasrasafari/netexplain/releases). Compare the executable's SHA256 with the published manifest before running it.
 
-For the existing v0.2.0 release, double-click the executable from File Explorer to open the console menu. The v3 preview opens the local graphical dashboard instead, with a console to stop the service. Run `netexplain menu` explicitly to choose the terminal interface. On Linux and macOS, make the binary executable and use `netexplain desktop` or `netexplain menu`.
+On Windows, double-click the executable from File Explorer to open the local graphical dashboard, with a console to stop the service. If the browser does not open, copy the private link from the console. Native Explorer double-click behavior has not been manually verified. Run `netexplain menu` explicitly to choose the terminal interface. On Linux and macOS, make the binary executable and use `netexplain desktop` or `netexplain menu`.
 
 The menu includes full diagnostics, stage-focused DNS/TCP/TLS/HTTP views, IPv4-only and IPv6-only checks, dual-stack comparison, optional JSON export, timeout settings and help. Focused views run the same bounded full HTTP(S) probe; they are not isolated DNS/TCP/TLS tools. JSON export asks for confirmation and creates a new file in the current folder without overwriting existing files. Only share reports after reviewing their contents.
 

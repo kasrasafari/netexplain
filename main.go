@@ -13,7 +13,7 @@ import (
 	"slices"
 )
 
-const version = "3.0.0-dev"
+const version = "1.0.0"
 
 const usage = `NetExplain — diagnose a single HTTP or HTTPS destination
   netexplain check TARGET [--ipv4 | --ipv6] [--timeout 5s]

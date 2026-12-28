@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const diagnosticsUsage = `Development diagnostics (JSON output; authorized endpoints only):
+const diagnosticsUsage = `Additional diagnostics (JSON output; authorized endpoints only):
   netexplain dashboard
   netexplain diagnose SUBJECT CONTROL
   netexplain latency IP:PORT
