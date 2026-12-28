@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"sync"
 	"time"
 )
 
@@ -28,6 +30,8 @@ type loadResult struct {
 // redirects, proxy, decompression or retries; bound both bytes and time.
 func downloadOperation(e engine, o options) func(context.Context, func()) (int64, error) {
 	return func(ctx context.Context, started func()) (n int64, result error) {
+		ctx, cancel := context.WithTimeout(ctx, loadDuration)
+		defer cancel()
 		host := o.url.Hostname()
 		ip, err := netip.ParseAddr(host)
 		literal := err == nil
@@ -46,33 +50,63 @@ func downloadOperation(e engine, o options) func(context.Context, func()) (int64
 				return 0, errors.New("load destination blocked")
 			}
 		}
+		// Pin the peer before any request is written. Like the HTTP diagnostic,
+		// use one socket rather than an HTTP client's redirect/dial machinery.
 		endpoint := net.JoinHostPort(ips[0].Unmap().String(), o.port)
-		transport := &http.Transport{
-			DialContext: func(c context.Context, _, _ string) (net.Conn, error) {
-				return e.dial(c, "tcp", endpoint)
-			},
-			TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: e.roots},
-			DisableKeepAlives:      true,
-			DisableCompression:     true,
-			MaxResponseHeaderBytes: 32 * 1024,
-		}
-		defer transport.CloseIdleConnections()
-		client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, o.url.String(), nil)
+		conn, err := e.dial(ctx, "tcp", endpoint)
 		if err != nil {
 			return 0, err
 		}
+		if conn == nil {
+			return 0, errors.New("no socket returned")
+		}
+		closeSocket := sync.OnceValue(conn.Close)
+		defer func() {
+			result = errors.Join(result, ctx.Err(), closeSocket())
+		}()
+		stop := context.AfterFunc(ctx, func() { _ = closeSocket() })
+		defer stop()
+		deadline, _ := ctx.Deadline()
+		if err := conn.SetDeadline(deadline); err != nil {
+			return 0, err
+		}
+		if o.url.Scheme == "https" {
+			client := tls.Client(conn, &tls.Config{ServerName: host, RootCAs: e.roots, MinVersion: tls.VersionTLS12})
+			if err := client.HandshakeContext(ctx); err != nil {
+				return 0, err
+			}
+			conn = client
+		}
+		req := &http.Request{Method: http.MethodGet, URL: o.url, Host: o.url.Host, Header: make(http.Header), Close: true}
 		req.Header.Set("Range", "bytes=0-16777215")
-		res, err := client.Do(req)
+		req.Header.Set("User-Agent", "NetExplain/"+version)
+		if err := req.Write(conn); err != nil {
+			return 0, err
+		}
+		// Read at most 32 KiB while parsing headers; then allow a bounded
+		// payload plus a small framing allowance for chunked responses.
+		limited := &io.LimitedReader{R: conn, N: 32 * 1024}
+		reader := bufio.NewReader(limited)
+		res, err := http.ReadResponse(reader, req)
 		if err != nil {
 			return 0, err
 		}
-		defer func() { result = errors.Join(result, res.Body.Close()) }()
-		if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusPartialContent {
+		defer func() {
+			// Close the socket before closing the body so Close cannot drain
+			// an untrusted, oversized response from the network.
+			_ = closeSocket()
+			_ = res.Body.Close()
+		}()
+		if res.ProtoMajor != 1 || (res.StatusCode != http.StatusOK && res.StatusCode != http.StatusPartialContent) {
 			return 0, errors.New("load endpoint did not return a download")
 		}
+		limited.N = loadByteLimit + 32*1024
 		started()
-		return io.CopyN(io.Discard, res.Body, loadByteLimit)
+		n, err = io.CopyN(io.Discard, res.Body, loadByteLimit)
+		if limited.N == 0 && n < loadByteLimit {
+			return n, io.ErrUnexpectedEOF
+		}
+		return n, err
 	}
 }
 
@@ -108,7 +142,9 @@ func measureLoad(ctx context.Context, probe func(context.Context) error, downloa
 		if !start.IsZero() {
 			r.LoadMS = float64(time.Since(start)) / float64(time.Millisecond)
 		}
-		if errors.Is(err, io.EOF) {
+		if loadCtx.Err() != nil {
+			err = loadCtx.Err()
+		} else if errors.Is(err, io.EOF) {
 			err = nil
 		}
 		r.LoadStatus = classify(err)

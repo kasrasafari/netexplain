@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -116,5 +119,67 @@ func TestLoadComparisonAndDispatch(t *testing.T) {
 	cancel()
 	if code, handled := runDiagnostic(ctx, []string{"load-test", "127.0.0.1:80", "http://127.0.0.1:80/file"}, io.Discard, io.Discard, engine{}); code != 5 || !handled {
 		t.Fatal(code, handled)
+	}
+}
+
+func TestLoadTLSAndPayloadCap(t *testing.T) {
+	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "16777217")
+		// The client may close while the last bytes are being sent; expected.
+		_, _ = io.Copy(w, strings.NewReader(strings.Repeat("x", loadByteLimit+1)))
+	}))
+	defer s.Close()
+	o, err := parseLoadTarget(s.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roots := x509.NewCertPool()
+	roots.AddCert(s.Certificate())
+	d := net.Dialer{}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	started := false
+	n, err := downloadOperation(engine{dial: d.DialContext, roots: roots}, o)(ctx, func() { started = true })
+	if err != nil || n != loadByteLimit || !started {
+		t.Fatal(n, err, started)
+	}
+	if _, err := downloadOperation(engine{dial: d.DialContext, roots: x509.NewCertPool()}, o)(ctx, func() { t.Fatal("untrusted TLS started") }); err == nil {
+		t.Fatal("untrusted certificate accepted")
+	}
+}
+
+func TestLoadPinnedPeerAndNoRedirect(t *testing.T) {
+	calls := 0
+	var reached atomic.Bool
+	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		reached.Store(true)
+		w.Header().Set("Location", "https://127.0.0.1:1/")
+		w.WriteHeader(http.StatusFound)
+	}))
+	defer s.Close()
+	o, err := parseLoadTarget("https://example.com/file")
+	if err != nil {
+		t.Fatal(err)
+	}
+	roots := x509.NewCertPool()
+	roots.AddCert(s.Certificate())
+	d := net.Dialer{}
+	e := engine{
+		lookup: func(context.Context, string, string) ([]netip.Addr, error) {
+			return []netip.Addr{netip.MustParseAddr("192.0.2.1")}, nil
+		},
+		dial: func(ctx context.Context, network, endpoint string) (net.Conn, error) {
+			calls++
+			if network != "tcp" || endpoint != "192.0.2.1:443" {
+				t.Fatal("unexpected dial", network, endpoint)
+			}
+			return d.DialContext(ctx, network, s.Listener.Addr().String())
+		},
+		roots: roots,
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	if _, err := downloadOperation(e, o)(ctx, func() { t.Fatal("redirect began download") }); err == nil || calls != 1 || !reached.Load() {
+		t.Fatal(err, calls, reached.Load())
 	}
 }
