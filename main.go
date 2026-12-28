@@ -13,7 +13,7 @@ import (
 	"slices"
 )
 
-const version = "0.2.0"
+const version = "3.0.0-dev"
 
 const usage = `NetExplain — diagnose a single HTTP or HTTPS destination
   netexplain check TARGET [--ipv4 | --ipv6] [--timeout 5s]
@@ -24,7 +24,9 @@ Double-click the executable or start it without arguments in a terminal to open 
 
 Bare targets use HTTPS. Use brackets around IPv6 with a port.
 Timeout applies per stage (1ms to 1m). Redirects are never followed.
-Use only for authorized targets. Paths and queries are sent to the service.`
+Use only for authorized targets. Paths and queries are sent to the service.
+
+` + diagnosticsUsage
 
 func main() {
 	d := net.Dialer{}
@@ -46,12 +48,23 @@ func main() {
 		}))
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	if slices.Equal(args, []string{"dashboard"}) {
+		if err := serveDashboard(ctx, os.Stdout, e); err != nil {
+			stop()
+			os.Exit(1)
+		}
+		stop()
+		return
+	}
 	code := run(ctx, args, os.Stdout, os.Stderr, color, e)
 	stop()
 	os.Exit(code)
 }
 
 func run(ctx context.Context, args []string, out, stderr io.Writer, color bool, e engine) int {
+	if code, handled := runDiagnostic(ctx, args, out, stderr, e); handled {
+		return code
+	}
 	if len(args) == 0 || len(args) == 1 && (args[0] == "help" || args[0] == "--help") || slices.Equal(args, []string{"check", "--help"}) {
 		if _, err := fmt.Fprintln(out, usage); err != nil {
 			return 6

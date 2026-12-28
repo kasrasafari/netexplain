@@ -13,6 +13,12 @@ netexplain check https://example.com --verbose
 
 A browser may show the same error page for a missing DNS record, a closed port, and an expired certificate. NetExplain records evidence for each stage. If the server responds with HTTP 500, the connection worked and the service returned an error. You can see both results.
 
+## NetExplain 3 development preview
+
+This branch is experimental. Existing public releases are unchanged. Build the branch with the supported Go toolchain (`go build .`), then run `netexplain dashboard` and open the private local URL printed by the program. Keep the terminal open; Ctrl+C stops the local service. The dashboard runs only on loopback and requires a per-session credential for probes. It is not yet a native desktop window.
+
+The new dashboard includes paired website troubleshooting, explicit DNS resolver comparison, repeated TCP connection timing, authorized UDP echo, finite monitoring and user-controlled before/after VPN and load comparisons. It does not configure the network, generate bandwidth load, or infer raw packet loss from TCP errors. Use only endpoints you are authorized to measure. See [development methodology and remaining gates](docs/v3-development.md).
+
 ## What you can investigate
 
 - Compare IPv4 and IPv6 when a site works from one environment but times out in another.

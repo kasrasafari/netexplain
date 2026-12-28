@@ -1,0 +1,41 @@
+# NetExplain 3 development — evidence before attribution
+
+Status: development prototype, not a release. The v0.2.0 CLI contract remains available. Do not merge or publish until the review gates below have passed and the maintainer approves.
+
+## Prior work and product differentiation
+
+- [MTR](https://github.com/traviscross/mtr) combines path and repeated probe observations. Hop nonresponses may be caused by router control-plane rate limiting; they do not prove downstream loss.
+- [SmokePing](https://github.com/oetiker/SmokePing) specializes in latency time series and monitoring. NetExplain's initial monitoring is a finite foreground session, not a daemon.
+- [DNS-OARC dnsperf](https://www.dns-oarc.net/tools/dnsperf) measures DNS performance at controlled load. Our comparison is a small client lookup experiment, not a throughput or cache-controlled benchmark.
+- [Flent RRUL](https://flent.org/tests.html) measures latency while generating controlled concurrent traffic. Our user-labeled idle/load windows do not certify link saturation or bufferbloat.
+- Kreibich et al., [Netalyzr, IMC 2010](https://conferences.sigcomm.org/imc/2010/papers/p246.pdf), demonstrates complementary edge-network tests; many require measurement-specific servers.
+- Aggarwal et al., [NetPrints, NSDI 2009](https://www.usenix.org/conference/nsdi-09/netprints-diagnosing-home-network-misconfigurations-using-shared-knowledge), demonstrates diagnosis using good/bad configurations and shared knowledge. Our comparison is local and does not upload configuration snapshots.
+- [RFC 7680](https://www.rfc-editor.org/rfc/rfc7680.html) defines one-way loss with explicit packet and threshold context. TCP connection failures and UDP round-trip nonresponses are not that metric.
+- [Wails platform requirements](https://wails.io/quick-start/installation/) show native GUI feasibility but introduce distinct OS toolchains and webview dependencies. This stage uses a dependency-free loopback dashboard with a real backend, not a native desktop executable. A separately built and audited native GUI is a later gate.
+
+The proposed differentiation is operational, not a claim of academic novelty: a support workflow that compares a failing service against a user-selected control, repeats both, reports evidence and limitations, and proposes the next discriminating measurement. Do not advertise superior accuracy until evaluated independently.
+
+## Audit of the inherited code
+
+The existing parser rejects credentials/control characters, resolves once per HTTP probe, validates all returned addresses, pins numeric peers, prohibits redirects/proxy use, verifies TLS, limits HTTP headers and stage/total time, sanitizes displayed certificate identities, and does not persist reports without explicit menu consent. The existing code lacks multiple-target comparisons, sample distributions, DNS resolver comparisons, UDP trials, and historical comparison. A transport `PASS` is not proof of application success; the new evidence engine distinguishes HTTP responses from successful/redirect responses. The legacy HTTP/1.1 direct-probe limitations remain. Existing CI and 90% coverage threshold are unchanged.
+
+## Architecture and budgets
+
+`diagnose.go`: conservative evidence classification, two subject/control rounds, statistics, validated endpoints. `diagnostics_cli.go`: JSON interface, bounded transport operations, explicit resolver selection. `dashboard.go` and `dashboard/`: embedded local-only web UI, shared diagnostic backend; no external resources, no database, no telemetry. One active dashboard diagnostic. Random session credential in URL fragment, stripped after load, never transmitted in a URL to server; POST requires exact Host and Origin plus session header, no permissive CORS. Treat local processes and same-browser compromises as outside this boundary. Do not share the session URL. Refresh requires reopening the original URL. The shell still sees the link.
+
+| Mode | Budget / methodology | Not claimed |
+| --- | --- | --- |
+| Website | Two rounds, 45s overall, 2s per stage, existing bounded address policy | Browser behavior, ISP responsibility |
+| TCP stability / monitor | 10 / 30 operations, 2s deadline each, 1s pause between, one explicit numeric peer | ICMP RTT, game UDP latency, raw loss |
+| UDP echo | 10 operations, 24-byte random challenge, exact response required, 2s deadline | One-way loss, arbitrary game-server compatibility |
+| DNS | 5 system / 5 explicit resolver lookups, alternating order, 2s per operation, A records, explicit port 53 | Uncached performance, privacy/security rank, answer equivalence |
+| VPN / load comparison | Two user-labeled TCP windows, fixed endpoint, no automatic network changes | VPN detection, causation, saturation |
+
+Median computed over successes, P95 nearest rank, variation mean absolute difference of adjacent successful operation times (failed samples break adjacency). Counts distinguish failures and incomplete/canceled measurements. P95 with ten samples equals maximum; sample size is displayed. The comparison UI refuses a latency conclusion with fewer than eight successful samples in either window. No percentage confidence is invented. UDP echo requires an existing authorized echo endpoint; no public echo service is supplied.
+
+## Validation and release gates
+
+1. Existing full CI (six native matrix jobs, analysis, vulnerabilities, release gate), plus test cases for labeled evidence patterns, missing/canceled observations, endpoint policy, token/origin/host checks, concurrency and cancellation. Synthetic scenarios are not real-world accuracy.
+2. Native UDP echo and DNS success fixtures are included but not yet verified; add DNS failure fixtures, comparison reproducibility and an independent fault-injection dataset with per-class precision/recall, false positive and abstention rates. Use isolated local containers or lab machines, not uninvolved public services.
+3. GUI functional/keyboard accessibility and native Explorer double-click tests, controlled load measurement (only opt-in with authorized endpoints, explicit byte/time caps and proof of saturation or state), improve monitoring time series, and verify Linux/Windows/macOS behavior. Wails decision after a native dependency/toolchain/security review.
+4. Independent security review and signed-off threat model, performance budgets measured on representative hardware, five verified executable builds; no release or tag changes without maintainer approval.
