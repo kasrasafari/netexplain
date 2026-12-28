@@ -92,3 +92,47 @@ jobs:
           test "${{ needs.native.result }}" = success
           test "${{ needs.analysis.result }}" = success
           test "${{ needs.vulnerabilities.result }}" = success
+
+  downloadable-preview:
+    needs: [release-gate]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/development-v3' && needs.release-gate.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.26.12'
+          cache: false
+      - name: Build and verify all preview executables
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          cd "$GITHUB_WORKSPACE"
+          make vulnerability
+          cd .local/release
+          sha256sum -c SHA256SUMS
+          ./netexplain-linux-amd64 --version
+      - name: Upload Windows portable preview
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: NetExplain-v3-Windows-x64
+          path: |
+            .local/release/netexplain-windows-amd64.exe
+            .local/release/SHA256SUMS
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30
+      - name: Upload all platform builds
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: NetExplain-v3-All-platforms
+          path: .local/release/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 30

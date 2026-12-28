@@ -101,6 +101,10 @@ func dashboardHandler(host, session string, e engine) http.Handler {
 }
 
 func serveDashboard(ctx context.Context, out io.Writer, e engine) error {
+	return serveDashboardWith(ctx, out, e, nil)
+}
+
+func serveDashboardWith(ctx context.Context, out io.Writer, e engine, launch func(string) error) error {
 	var secret [32]byte
 	if _, err := rand.Read(secret[:]); err != nil {
 		return err
@@ -118,6 +122,13 @@ func serveDashboard(ctx context.Context, out io.Writer, e engine) error {
 	}
 	if _, err := fmt.Fprintf(out, "Open this private local dashboard link in your browser (do not share):\nhttp://%s/#%s\nPress Ctrl+C to stop.\n", host, session); err != nil {
 		return errors.Join(err, listener.Close())
+	}
+	if launch != nil {
+		if err := launch("http://" + host + "/#" + session); err != nil {
+			if _, writeErr := fmt.Fprintln(out, "Automatic browser launch failed. Open the private link above manually."); writeErr != nil {
+				return errors.Join(writeErr, listener.Close())
+			}
+		}
 	}
 	stop := context.AfterFunc(ctx, func() {
 		// Close unblocks Serve and cancels all active HTTP request contexts.

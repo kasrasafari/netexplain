@@ -18,6 +18,7 @@ const diagnosticsUsage = `Development diagnostics (JSON output; authorized endpo
   netexplain monitor IP:PORT
   netexplain udp-echo IP:PORT
   netexplain dns-benchmark DOMAIN RESOLVER_IP:53
+  netexplain load-test IP:PORT HTTPS_DOWNLOAD_URL
 
 TCP latency is connect-and-close time, not ICMP RTT or packet loss.
 UDP echo requires an authorized echo service; missing echoes are round-trip nonresponses.
@@ -134,6 +135,16 @@ func runDiagnostic(ctx context.Context, args []string, out, stderr io.Writer, e 
 			operation = udpOperation(e, endpoint)
 		}
 		result = measurementResult{metric, endpoint, limitation, sampleWindow(ctx, count, time.Second, operation)}
+	case "load-test":
+		if len(args) != 3 {
+			return bad("A numeric latency endpoint and authorized HTTPS download URL are required.")
+		}
+		endpoint, err := literalEndpoint(args[1])
+		o, targetErr := parseLoadTarget(args[2])
+		if err != nil || targetErr != nil {
+			return bad("Invalid latency or load endpoint.")
+		}
+		result = measureLoad(ctx, tcpOperation(e, endpoint), downloadOperation(e, o), time.Second)
 	case "dns-benchmark":
 		if len(args) != 3 {
 			return bad("Domain and authorized numeric resolver endpoint are required.")

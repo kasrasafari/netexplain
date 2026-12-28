@@ -17,7 +17,9 @@ A browser may show the same error page for a missing DNS record, a closed port, 
 
 This branch is experimental. Existing public releases are unchanged. Build the branch with the supported Go toolchain (`go build .`), then run `netexplain dashboard` and open the private local URL printed by the program. Keep the terminal open; Ctrl+C stops the local service. The dashboard runs only on loopback and requires a per-session credential for probes. It is not yet a native desktop window.
 
-The new dashboard includes paired website troubleshooting, explicit DNS resolver comparison, repeated TCP connection timing, authorized UDP echo, finite monitoring and user-controlled before/after VPN and load comparisons. It does not configure the network, generate bandwidth load, or infer raw packet loss from TCP errors. Use only endpoints you are authorized to measure. See [development methodology and remaining gates](docs/v3-development.md).
+The new dashboard includes paired website troubleshooting, DNS resolver comparison, TCP connection timing, authorized UDP echo, finite monitoring, VPN comparison, and manual/automatic download-load comparisons. The automatic test needs an authorized download URL, consumes at most 16 MiB of payload within 12 seconds, and does not claim link saturation. The app does not configure networking or infer raw packet loss from TCP errors. Use only endpoints you are authorized to measure. See [development methodology and remaining gates](docs/v3-development.md).
+
+**Download preview:** open the [development Verify workflow](https://github.com/kasrasafari/netexplain/actions?query=branch%3Adevelopment-v3), select a successful run and download `NetExplain-v3-Windows-x64` from Artifacts. Sign in if necessary. Unzip, verify the executable against `SHA256SUMS`, then double-click to open the local dashboard. The executable is unsigned. Artifacts expire after 30 days; this is not a permanent public release.
 
 ## What you can investigate
 
@@ -39,7 +41,7 @@ The new dashboard includes paired website troubleshooting, explicit DNS resolver
 Download the executable for your platform and `SHA256SUMS` from the
 [release page](https://github.com/kasrasafari/netexplain/releases). Compare the executable's SHA256 with the published manifest before running it.
 
-On Windows, double-click the executable from File Explorer. A console opens and stays open until you choose **00 Exit** or close the window. Select a diagnostic by number, enter an authorized target, and read the results before choosing another option. On Linux and macOS, make the binary executable and run it without arguments in a terminal. You can also use `netexplain menu`.
+For the existing v0.2.0 release, double-click the executable from File Explorer to open the console menu. The v3 preview opens the local graphical dashboard instead, with a console to stop the service. Run `netexplain menu` explicitly to choose the terminal interface. On Linux and macOS, make the binary executable and use `netexplain desktop` or `netexplain menu`.
 
 The menu includes full diagnostics, stage-focused DNS/TCP/TLS/HTTP views, IPv4-only and IPv6-only checks, dual-stack comparison, optional JSON export, timeout settings and help. Focused views run the same bounded full HTTP(S) probe; they are not isolated DNS/TCP/TLS tools. JSON export asks for confirmation and creates a new file in the current folder without overwriting existing files. Only share reports after reviewing their contents.
 

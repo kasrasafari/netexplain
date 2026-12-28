@@ -20,7 +20,8 @@ const usage = `NetExplain — diagnose a single HTTP or HTTPS destination
                           [--verbose] [--no-color] [--json]
   netexplain menu | help | version
 
-Double-click the executable or start it without arguments in a terminal to open the menu.
+Double-click the Windows executable to open the local graphical dashboard.
+Use netexplain menu for the terminal menu, or netexplain desktop on other systems.
 
 Bare targets use HTTPS. Use brackets around IPv6 with a port.
 Timeout applies per stage (1ms to 1m). Redirects are never followed.
@@ -37,6 +38,15 @@ func main() {
 	args := os.Args[1:]
 	input, inputErr := os.Stdin.Stat()
 	terminal := inputErr == nil && input.Mode()&os.ModeCharDevice != 0 && err == nil && info.Mode()&os.ModeCharDevice != 0
+	if desktopRequested(args, terminal, runtime.GOOS) {
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
+		err := serveDashboardWith(ctx, os.Stdout, e, openBrowser)
+		cancel()
+		if err != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	if menuRequested(args, terminal) {
 		// Default interrupt handling exits even while waiting for console input.
 		// The menu uses ANSI colors only in terminals that advertise support.
