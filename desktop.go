@@ -19,7 +19,7 @@ func browserCommand(platform, systemRoot, link string) (string, []string, error)
 	switch platform {
 	case "windows":
 		if !filepath.IsAbs(systemRoot) {
-			return "", nil, errors.New("Windows system directory unavailable")
+			return "", nil, errors.New("system directory for Windows unavailable")
 		}
 		return filepath.Join(systemRoot, "System32", "rundll32.exe"), []string{"url.dll,FileProtocolHandler", link}, nil
 	case "darwin":
