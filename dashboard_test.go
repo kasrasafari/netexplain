@@ -20,7 +20,7 @@ func TestDashboardBoundary(t *testing.T) {
 	h := dashboardHandler(host, session, e)
 	for _, tc := range []struct {
 		method, path, authority, origin, credential, media, body string
-		status                                                  int
+		status                                                   int
 	}{
 		{"GET", "/", host, "", "", "", "", 200},
 		{"GET", "/style.css", host, "", "", "", "", 200},
