@@ -1,4 +1,4 @@
-package main
+package netexplain
 
 import (
 	"context"

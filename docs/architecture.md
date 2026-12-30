@@ -1,6 +1,6 @@
 # Architecture and JSON v1
 
-The root package builds one process that checks one target at a time. `main.go` handles arguments, interrupts and output delivery. `target.go` parses the target and enforces address policy. `probe.go` owns connections and timing. `report.go` interprets the evidence and renders text.
+`main.go` is the small executable entry point. The application in `internal/netexplain/` builds one process that checks one target at a time. `app.go` handles arguments, interrupts and output delivery. `target.go` parses the target and enforces address policy. `probe.go` owns connections and timing. `report.go` interprets the evidence and renders text.
 
 Windows interactive launches without arguments open the loopback graphical dashboard; `menu` explicitly opens `menu.go`. The dashboard embeds assets, requires an exact Host and Origin plus a session credential for diagnostic requests, accepts one active diagnostic at a time, and retains history only in browser session memory. It reuses the parser, engine and report functions for each independently bounded target, with no background probes or retained history. Focused views filter presentation rather than altering the probe sequence. Explicit JSON export creates a new file only after consent.
 
@@ -34,4 +34,4 @@ Check the integer `schema_version`. Ignore unknown fields within version 1. Brea
 
 Stage durations and TTFB are nullable. SKIPPED indicates an unmet prerequisite or inapplicable stage. Certificate details can include validity times, signed remaining seconds, leaf hostname match, verification result, issuer, subject, negotiated version and cipher. Leaf data from a failed handshake is untrusted.
 
-A family can have TCP PASS and still fail TLS. A completed HTTP exchange can have a service assessment of SERVER_ERROR. Inspect the final method and status code alongside the [exit code](../README.md#exit-codes).
+A family can have TCP PASS and still fail TLS. A completed HTTP exchange can have a service assessment of SERVER_ERROR. Inspect the final method and status code alongside the [exit code](usage.md#exit-codes).

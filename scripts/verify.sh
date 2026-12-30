@@ -236,7 +236,7 @@ case $1 in
  cross-build) release diagnostic ;;
  audit-offline) release offline ;;
  vulnerability) vulnerability ./...; release online ;;
- fuzz) GOMAXPROCS=2 GOMEMLIMIT=256MiB go test -run='^$' -fuzz=FuzzTarget -fuzztime=60s -fuzzminimizetime=2s -parallel=2 . ;;
+ fuzz) GOMAXPROCS=2 GOMEMLIMIT=256MiB go test -run='^$' -fuzz=FuzzTarget -fuzztime=60s -fuzzminimizetime=2s -parallel=2 ./internal/netexplain ;;
  build) build "$1" ;;
  test) go test -count=1 ./... ;;
  test-race) race "$1" ;;
@@ -259,7 +259,7 @@ case $1 in
    CGO_ENABLED=0 go test -count=1 ./...
    if [[ $1 != local-check ]]; then doctor; fi
    if [[ $1 == release-check || $1 == release ]]; then
-     GOMAXPROCS=2 GOMEMLIMIT=256MiB go test -run='^$' -fuzz=FuzzTarget -fuzztime=60s -fuzzminimizetime=2s -parallel=2 .
+     GOMAXPROCS=2 GOMEMLIMIT=256MiB go test -run='^$' -fuzz=FuzzTarget -fuzztime=60s -fuzzminimizetime=2s -parallel=2 ./internal/netexplain
      vulnerability ./...
      git rev-parse --verify HEAD >/dev/null || { echo "BLOCKED: no release commit"; exit 2; }
      state=$(git status --porcelain --untracked-files=all)

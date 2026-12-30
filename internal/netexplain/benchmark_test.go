@@ -1,4 +1,4 @@
-package main
+package netexplain
 
 import (
 	"context"
@@ -41,8 +41,8 @@ func benchmarkCommand(b *testing.B, s *httptest.Server, jsonOutput bool) func(co
 	if err != nil || origin != s.URL {
 		b.Fatal("unexpected benchmark URL")
 	}
-	const path = ".local/bin/netexplain"
-	for _, name := range []string{".local", ".local/bin", path} {
+	const path = "../../.local/bin/netexplain"
+	for _, name := range []string{"../../.local", "../../.local/bin", path} {
 		info, err := os.Lstat(name)
 		if err != nil || info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm()&0022 != 0 || name == path && !info.Mode().IsRegular() {
 			b.Fatal("unsafe benchmark path")

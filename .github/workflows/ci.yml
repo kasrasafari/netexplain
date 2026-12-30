@@ -29,7 +29,7 @@ jobs:
           NETEXPLAIN_REQUIRE_LOOPBACK: "1"
         run: |
           set -euo pipefail
-          unformatted=$(gofmt -l ./*.go)
+          unformatted=$(gofmt -l ./*.go ./internal/netexplain/*.go)
           if [[ -n "$unformatted" ]]; then echo "$unformatted"; exit 1; fi
           go mod verify
           go mod tidy -diff
@@ -52,7 +52,7 @@ jobs:
           go build -mod=readonly -buildvcs=false -trimpath -ldflags='-s -w' -o .local/windows-smoke/NetExplain-Windows-x64.exe .
           test "$(.local/windows-smoke/NetExplain-Windows-x64.exe --version | tr -d '\r')" = 'NetExplain 1.0.0'
           .local/windows-smoke/NetExplain-Windows-x64.exe --help
-          node --check dashboard/app.js
+          node --check internal/netexplain/dashboard/app.js
 
   analysis:
     runs-on: ubuntu-latest

@@ -1,6 +1,6 @@
-# NetExplain 3 development — evidence before attribution
+# NetExplain design — evidence before attribution
 
-Status: design and methodology record for the v1.0.0 release. The v0.2.0 CLI contract remains available. This document distinguishes automated checks from remaining manual and research validation.
+Design and methodology record for the v1.0.0 release. Source and embedded dashboard are organized under `internal/netexplain/`. The v0.2.0 CLI contract remains available. This document distinguishes automated checks from remaining manual and research validation.
 
 ## Prior work and product differentiation
 
@@ -36,9 +36,9 @@ Median computed over successes, P95 nearest rank, variation mean absolute differ
 ## Validation and release gates
 
 1. Full Windows-scoped CI (two native Windows jobs, analysis, vulnerabilities, release gate, preview build and exact-artifact Windows smoke), plus test cases for labeled evidence patterns, missing/canceled observations, endpoint policy, token/origin/host checks, concurrency and cancellation. Synthetic scenarios are not real-world accuracy.
-2. Native UDP echo and DNS success fixtures are included but not yet verified; add DNS failure fixtures, comparison reproducibility and an independent fault-injection dataset with per-class precision/recall, false positive and abstention rates. Use isolated local containers or lab machines, not uninvolved public services.
-3. GUI functional/keyboard accessibility and native Explorer double-click tests, controlled load measurement (only opt-in with authorized endpoints, explicit byte/time caps and proof of saturation or state), improve monitoring time series, and verify actual Windows desktop behavior. Other platforms are deferred. Wails decision after a native dependency/toolchain/security review.
-4. Independent security review and signed-off threat model, performance budgets measured on representative hardware, one verified executable build for Windows x64; no release or tag changes without maintainer approval.
+2. Native UDP echo and DNS success fixtures are included in the passing hosted Windows CI suite. Future research: add DNS failure fixtures, comparison reproducibility and an independent fault-injection dataset with per-class precision/recall, false positive and abstention rates. Use isolated local containers or lab machines, not uninvolved public services.
+3. GUI functional/keyboard accessibility and native Explorer double-click tests, controlled load measurement (only opt-in with authorized endpoints, explicit byte/time caps and proof of saturation or state), improve monitoring time series, and verify actual Windows desktop behavior. Hosted execution of the published portable artifact, embedded assets, session authorization and loopback measurement passed; physical Explorer launch remains unverified. Other platforms are deferred. Wails decision after a native dependency/toolchain/security review.
+4. The v1.0.0 Windows x64 release passed seven Verify jobs and a fresh official online source/binary vulnerability scan. The published artifact was byte-identical to the Windows-tested executable. Independent security review and performance budgets on representative hardware remain follow-up work; no release or tag changes without maintainer approval.
 
 ## Portable preview distribution
 
