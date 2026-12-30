@@ -5,15 +5,13 @@
 [![Go 1.26.12+](https://img.shields.io/badge/Go-1.26.12%2B-00ADD8)](go.mod)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0078D4)](#download)
 
-**Understand why your connection is unstable — not just how fast it is.** A portable Windows network troubleshooter for gaming, calls, intermittent disconnects and websites that will not open. No account, install, administrator access or paid backend.
-
-> This branch is the v1.2.0 development preview. The latest public release remains v1.0.0 until the new version is validated and approved.
+Portable network diagnostics for Windows x64, covering intermittent connectivity, latency, DNS, games, calls and website access. No account, installation, administrator access or paid backend.
 
 ## Download
 
 [**NetExplain for Windows x64**](https://github.com/kasrasafari/netexplain/releases/latest/download/NetExplain-Windows-x64.exe) · [SHA256SUMS](https://github.com/kasrasafari/netexplain/releases/latest/download/SHA256SUMS) · [Release notes](https://github.com/kasrasafari/netexplain/releases/latest)
 
-For the development preview, download `NetExplain-v1.2.0-Windows-x64` from a successful [Verify run on this branch](https://github.com/kasrasafari/netexplain/actions?query=branch%3Adevelopment-v5). The public v1.0.0 download below does not include preview features.
+The features described here apply to version 1.2.0. Earlier releases do not include all of them.
 
 1. Download the executable and checksum manifest from the release or verified preview artifact.
 2. Verify the SHA256 using the [PowerShell instructions](docs/usage.md#verify-and-open).
@@ -23,7 +21,7 @@ No installation, administrator access, account, Go or Python is required. The ex
 
 ## NetExplain Evidence Lab
 
-**Capture the problem. Test whether a change really helped.** The recorder correlates independent numeric TCP controls, a reference DNS lookup and ICMP observations while a problem happens. Mark a real game/call interruption and find the nearest observation. The A/B/A change experiment compares the original state, one user-made change, and the restored original state on identical endpoints, separating unstable baselines, response changes, delay changes and trade-offs. Everything runs locally; no network settings are changed and no causal guarantee is claimed.
+The recorder correlates independent numeric TCP controls, a reference DNS lookup and ICMP observations while a problem happens. Mark a real game/call interruption and find the nearest observation. The A/B/A change experiment compares the original state, one user-made change, and the restored original state on identical endpoints, separating unstable baselines, response changes, delay changes and trade-offs. Everything runs locally; no network settings are changed and no causal guarantee is claimed.
 
 ## What you can do
 
@@ -79,6 +77,6 @@ scripts/                 Build and security checks
 - [Security](SECURITY.md) · [Threat model](docs/threat-model.md) · [Benchmarks](docs/benchmarks.md)
 - [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
-Windows x64 is the supported release target. The published v1.0.0 artifact passed native hosted Windows tests, including its dashboard API. The v1.2.0 preview adds native cross-layer recorder and a three-window browser verification on loopback. Physical Windows Explorer double-click and diagnostic accuracy under real ISP/VPN/game incidents require separate validation.
+Windows x64 is the supported release target. The published v1.0.0 artifact passed native hosted Windows tests, including its dashboard API. Version 1.2.0 adds a native cross-layer recorder and a three-window comparison, with loopback tests in the Verify workflow. Physical Windows Explorer double-click and diagnostic accuracy under real ISP/VPN/game incidents require separate validation.
 
 Created by **Kasra Sharj Safari**. [MIT License](LICENSE).

@@ -21,7 +21,7 @@ The menu includes full diagnostics, stage-focused DNS/TCP/TLS/HTTP views, IPv4-o
 Colors are enabled for supported terminals (Windows Terminal on Windows); other Windows consoles and `NO_COLOR` use plain text. With redirected input/output, the no-argument invocation prints help instead of waiting for input. All existing CLI commands and exit codes remain available.
 
 
-## Evidence Lab (v1.2.0 preview)
+## Incident recorder and change verification (v1.2.0)
 
 **Internet drops at unpredictable times:** select Incident recorder, authorize the two IPv4:port reference targets and choose 1, 5, 15 or 60 minutes. The recorder also measures IPv4 echo and a system lookup of the fixed public reference name example.com (skipped for two loopback targets). Each round pauses three seconds after completion; the backend runs independently of browser timers. Keep the NetExplain process running. Click **Mark a problem now** when a call, game or other application misbehaves. The results list nearby observations, grouped patterns and practical next steps. Reopen the private console link and choose **Reconnect to recording** after closing the page. Stop explicitly; the recorded data remains in memory until a new recording, clear or process exit.
 
@@ -29,7 +29,7 @@ Colors are enabled for supported terminals (Windows Terminal on Windows); other 
 
 Save a redacted report before changing sessions or closing the process. It contains timestamps, status codes, latency measures, incident groups and voluntary markers, omitting target identifiers. Full JSON requires a separate confirmation. Short events between probes may be missed; the local machine's sleep or suspension can interrupt collection.
 
-## Choose the problem (v1.1.0 preview)
+## Choose the problem
 
 - **Connection health:** start with the prefilled websites, review the targets and authorize the check. It combines independent IPv4 ICMP and repeated direct HTTP(S) observations. A responding next hop with two remote nonresponses warrants further investigation, not automatic blame.
 - **Live stability monitor:** choose two different authorized IPv4 addresses and a 1/5/15-minute session. The monitor samples the shared private next hop (if Windows identifies one) and the two targets, then waits five seconds. Keep the page visible; background tab throttling and sleep can delay samples. Stop preserves completed rounds. No background service starts automatically.

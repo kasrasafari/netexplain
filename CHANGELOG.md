@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.2.0 (development preview)
+## v1.2.0
 
 - Add Evidence Lab: an explicitly started, bounded local incident recorder and reversible A/B/A change experiment.
 - Correlate paired numeric TCP, system reference DNS, IPv4 ICMP and private next-hop observations; distinguish observed failures, unavailable operations and echo-only nonresponses.
@@ -10,7 +10,7 @@
 - Preserve security gates and existing diagnostics. No new runtime libraries, administrator rights, automatic setting changes or remote backend.
 
 
-## v1.1.0 (development preview)
+## v1.1.0 (unreleased development milestone, included in v1.2.0)
 
 - Redesign the dashboard around common user problems; prefill disclosed reference targets and preserve opt-in consent.
 - Add Windows IPv4 ICMP RTT with shared private next-hop discovery via IP Helper, bounded and rate-limited.

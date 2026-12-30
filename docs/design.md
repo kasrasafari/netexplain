@@ -1,6 +1,6 @@
 # NetExplain design — evidence before attribution
 
-Design and methodology record for the v1.0.0 release and v1.1.0 development preview. Source and embedded dashboard are organized under `internal/netexplain/`. The v0.2.0 CLI contract remains available. This document distinguishes automated checks from remaining manual and research validation.
+Design and methodology record for NetExplain through v1.2.0. Source and embedded dashboard are organized under `internal/netexplain/`. The v0.2.0 CLI contract remains available. This document distinguishes automated checks from remaining manual and research validation.
 
 ## Prior work and product differentiation
 
