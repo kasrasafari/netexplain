@@ -128,7 +128,7 @@ func (r *evidenceRecorder) control(command string, id uint64, from int) (evidenc
 	if s == nil {
 		return evidenceView{}, http.StatusNotFound
 	}
-	if id != s.id && !(command == "status" && id == 0) {
+	if id != s.id && (command != "status" || id != 0) {
 		return evidenceView{}, http.StatusConflict
 	}
 	if from < 0 || from > len(s.rounds) {
