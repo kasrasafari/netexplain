@@ -14,7 +14,7 @@ if ((Get-FileHash .\NetExplain-Windows-x64.exe -Algorithm SHA256).Hash -ne $expe
 .\NetExplain-Windows-x64.exe
 ```
 
-On Windows, double-click the executable from File Explorer to open the local graphical dashboard, with a console to stop the service. If the browser does not open, copy the private link from the console. Native Explorer double-click behavior has not been manually verified. Run `netexplain menu` explicitly to choose the terminal interface.
+On Windows, double-click the executable from File Explorer to open the local graphical dashboard, with a console to stop the service. If the browser does not open, copy the private link from the console. A plain browser reload clears the private credential: reopen the original private link in the same or a new tab to re-authorize. Reopening does not start a new measurement; use Reconnect in Incident recorder to resume viewing an existing session. Native Explorer double-click behavior has not been manually verified. Run `netexplain menu` explicitly to choose the terminal interface.
 
 The menu includes full diagnostics, stage-focused DNS/TCP/TLS/HTTP views, IPv4-only and IPv6-only checks, dual-stack comparison, optional JSON export, timeout settings and help. Focused views run the same bounded full HTTP(S) probe; they are not isolated DNS/TCP/TLS tools. JSON export asks for confirmation and creates a new file in the current folder without overwriting existing files. Only share reports after reviewing their contents.
 

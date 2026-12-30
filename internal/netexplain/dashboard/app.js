@@ -2,6 +2,12 @@
 const el = id => document.getElementById(id);
 const token = location.hash.slice(1);
 history.replaceState(null, '', '/');
+// Pasting the private link again in the same tab can be a same-document
+// fragment navigation. Reload only for a valid-looking credential fragment;
+// the new document reads it, removes it from the address, and makes no probes.
+window.addEventListener('hashchange',()=>{
+  if (/^#[a-f0-9]{64}$/.test(location.hash)) location.reload();
+});
 
 const modes = {
   health: {
@@ -110,7 +116,8 @@ function selectMode(next) {
   el('mark-incident').hidden=true; el('reconnect-recorder').hidden=mode!=='recorder';
   el('quick').hidden = mode !== 'health';
   el('hint').textContent = cfg.hint; el('estimate').textContent = cfg.estimate;
-  el('consent').checked = false; el('start').textContent = cfg.action; el('status').textContent = 'Ready';
+  el('consent').checked = false; el('start').textContent = cfg.action;
+  el('status').textContent = /^[a-f0-9]{64}$/.test(token) ? 'Ready' : 'Invalid session. Reopen the private link printed by NetExplain.';
   el('first').disabled=false; el('second').disabled=false;
   el('output').hidden = true; el('raw').textContent = ''; el('details').replaceChildren(); el('recent').replaceChildren();
   document.querySelectorAll('nav button').forEach(button => {
@@ -474,7 +481,8 @@ async function runEvidence(first,second,signal) {
   }
 }
 async function reconnectRecorder() {
-  if(controller||mode!=='recorder'||!/^[a-f0-9]{64}$/.test(token))return;
+  if(controller||mode!=='recorder')return;
+  if(!/^[a-f0-9]{64}$/.test(token)){el('status').textContent='Invalid session. Reopen the private link printed by NetExplain.';return;}
   controller=new AbortController();busy(true);el('cancel').disabled=true;el('status').textContent='Connecting to the local recorder…';
   try {
     const view=await recorderRequest(['status','0','0'],controller.signal);
