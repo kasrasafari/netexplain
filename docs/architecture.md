@@ -4,6 +4,12 @@
 
 Windows interactive launches without arguments open the loopback graphical dashboard; `menu` explicitly opens `menu.go`. The dashboard embeds assets, requires an exact Host and Origin plus a session credential for diagnostic requests, accepts one active diagnostic at a time, and retains history only in browser session memory. It reuses the parser, engine and report functions for each independently bounded target, with no automatic probes or persisted history. Focused views filter presentation rather than altering the probe sequence. Explicit full JSON export requires consent; the separately generated redacted text report uses an allowlist of measurement fields.
 
+## Evidence Lab
+
+`evidence.go` independently bounds a pair of TCP connect-and-close operations, a system IPv4 lookup for a fixed public reference name, and the existing path sample. It uses four bounded goroutines per round, waits for completion and stores status/timing separately; a missing/denied operation is not a failed remote observation. No arbitrary remote payloads are sent. The frozen paired baseline, cross-layer pattern classifier and incident grouping are deterministic and locally evaluated.
+
+`evidence_recorder.go` is an explicitly started, mutex-protected session, with a fixed maximum 60-minute budget and 1200 rounds, three-second pauses and existing single-diagnostic admission. It uses the service context rather than an individual HTTP request lifetime. The authenticated loopback POST endpoint supports start, delta status, mark, stop and clear; a monotonically increasing session ID prevents stale tabs from controlling another recording. There is one server-side retained session; no disk writes. All data is bounded. Trial windows are limited to eight rounds, with a 90-second cap. The pure browser-side A/B/A evaluator refuses partial, mismatched or stale windows and constructs the redacted report using selected fields only.
+
 ## Windows stability monitoring
 
 `paths_windows.go` obtains the best IPv4 route for each user-selected target and samples the shared private next hop when one exists. It uses synchronous native ICMP calls with one-second maximum timeouts and retains only a timestamp, response status and native RTT when a matching reply succeeds. An ICMP timeout or unreachable response is distinct from an unavailable operation. IPv6 and ICMP on non-Windows platforms are not implemented. `paths.go` classifies only observed combinations, and never assigns causal probabilities.

@@ -50,7 +50,7 @@ jobs:
           set -euo pipefail
           mkdir -p .local/windows-smoke
           go build -mod=readonly -buildvcs=false -trimpath -ldflags='-s -w' -o .local/windows-smoke/NetExplain-Windows-x64.exe .
-          test "$(.local/windows-smoke/NetExplain-Windows-x64.exe --version | tr -d '\r')" = 'NetExplain 1.1.0'
+          test "$(.local/windows-smoke/NetExplain-Windows-x64.exe --version | tr -d '\r')" = 'NetExplain 1.2.0'
           .local/windows-smoke/NetExplain-Windows-x64.exe --help
           node --check internal/netexplain/dashboard/app.js
           node --check internal/netexplain/dashboard/logic.js
@@ -111,7 +111,7 @@ jobs:
 
   downloadable-preview:
     needs: [release-gate]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/development-v3' || github.ref == 'refs/heads/development-v4' || github.ref == 'refs/heads/main') && needs.release-gate.result == 'success'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/development-v3' || github.ref == 'refs/heads/development-v4' || github.ref == 'refs/heads/development-v5' || github.ref == 'refs/heads/main') && needs.release-gate.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -140,7 +140,7 @@ jobs:
       - name: Upload Windows portable preview
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: NetExplain-v1.1.0-Windows-x64
+          name: NetExplain-v1.2.0-Windows-x64
           path: |
             .local/release/NetExplain-Windows-x64.exe
             .local/release/SHA256SUMS
@@ -152,14 +152,14 @@ jobs:
     needs: [downloadable-preview]
     if: needs.downloadable-preview.result == 'success'
     runs-on: windows-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: NetExplain-v1.1.0-Windows-x64
+          name: NetExplain-v1.2.0-Windows-x64
           path: portable
       - name: Verify and exercise the exact portable artifact
         shell: pwsh
@@ -172,7 +172,7 @@ jobs:
           if ($manifest.Count -ne 1 -or $manifest[0] -notmatch '^([0-9a-f]{64})  NetExplain-Windows-x64\.exe$') { throw 'Invalid checksum manifest' }
           $expected = $Matches[1]
           if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne $expected) { throw 'Artifact checksum mismatch' }
-          if ((& $exe --version) -ne 'NetExplain 1.1.0' -or $LASTEXITCODE -ne 0) { throw 'Wrong version' }
+          if ((& $exe --version) -ne 'NetExplain 1.2.0' -or $LASTEXITCODE -ne 0) { throw 'Wrong version' }
           $stdout = Join-Path $env:RUNNER_TEMP 'netexplain-smoke-output.txt'
           $stderr = Join-Path $env:RUNNER_TEMP 'netexplain-smoke-error.txt'
           $p = $null

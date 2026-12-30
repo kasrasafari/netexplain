@@ -20,8 +20,20 @@ import (
 var dashboardAssets embed.FS
 
 func dashboardHandler(host, session string, e engine) http.Handler {
+	return dashboardHandlerWithRecorder(context.Background(), host, session, e, nil)
+}
+
+func dashboardHandlerWithRecorder(ctx context.Context, host, session string, e engine, sample func(context.Context, evidencePlan) evidenceRound) http.Handler {
 	busy := make(chan struct{}, 1)
 	var lastPathSample time.Time // Accessed only while holding busy.
+	if sample == nil {
+		sample = func(c context.Context, p evidencePlan) evidenceRound { return measureEvidence(c, e, p) }
+	}
+	recorder := &evidenceRecorder{
+		parent: ctx, busy: busy, sample: sample, interval: 3 * time.Second,
+		admit:    func() bool { return time.Since(lastPathSample) >= 3*time.Second },
+		finished: func() { lastPathSample = time.Now() },
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Cache-Control", "no-store")
@@ -33,13 +45,17 @@ func dashboardHandler(host, session string, e engine) http.Handler {
 			http.Error(w, "Invalid host or query", http.StatusForbidden)
 			return
 		}
-		if r.URL.Path == "/api/probe" {
+		if r.URL.Path == "/api/probe" || r.URL.Path == "/api/recorder" {
 			if r.Method != http.MethodPost || r.Header.Get("Origin") != "http://"+host || subtle.ConstantTimeCompare([]byte(r.Header.Get("X-NetExplain-Session")), []byte(session)) != 1 {
 				http.Error(w, "Forbidden", http.StatusForbidden)
 				return
 			}
 			if r.Header.Get("Content-Type") != "application/json" {
 				http.Error(w, "Expected JSON", http.StatusUnsupportedMediaType)
+				return
+			}
+			if r.URL.Path == "/api/recorder" {
+				recorder.serve(w, r)
 				return
 			}
 			select {
@@ -127,7 +143,7 @@ func serveDashboardWith(ctx context.Context, out io.Writer, e engine, launch fun
 	}
 	host := listener.Addr().String()
 	server := &http.Server{
-		Handler: dashboardHandler(host, session, e), ReadHeaderTimeout: 3 * time.Second,
+		Handler: dashboardHandlerWithRecorder(ctx, host, session, e, nil), ReadHeaderTimeout: 3 * time.Second,
 		ReadTimeout: 5 * time.Second, WriteTimeout: 110 * time.Second, IdleTimeout: 15 * time.Second,
 		MaxHeaderBytes: 8192, BaseContext: func(net.Listener) context.Context { return ctx },
 	}

@@ -75,6 +75,36 @@ async function smoke() {
     await waitFor(()=>evaluate("document.querySelector('#status').textContent.includes('Stopped')"));
     assert.equal(await evaluate("privateReport(latest).includes('127.0.0.1')"),false);
     assert.equal(await evaluate("privateReport(latest).includes('replies')"),true);
+    // The recorder continues on the local backend even when the page is reloaded.
+    const first='127.0.0.1:'+new URL(origin).port,second='127.0.0.2:'+new URL(origin).port;
+    const setControls="document.querySelector('#first').value="+JSON.stringify(first)+";document.querySelector('#second').value="+JSON.stringify(second)+";";
+    await delay(3200);
+    await evaluate("document.querySelector('nav [data-mode=recorder]').click();"+setControls+"document.querySelector('#duration').value='1';document.querySelector('#consent').click();document.querySelector('#start').click();true");
+    await waitFor(()=>evaluate("latest?.recorder && latest.rounds.length>0"),20000);
+    assert.equal(await evaluate("latest.rounds[0].tcp_a.status"),'PASS');
+    assert.equal(await evaluate("latest.rounds[0].dns.status"),'SKIPPED');
+    await evaluate("document.querySelector('#mark-incident').click();true");
+    await waitFor(()=>evaluate("latest?.marks?.length===1"),15000);
+    await cdp('Page.navigate',{url:origin+'/#'+session});
+    await waitFor(()=>evaluate("document.querySelector('#title')?.textContent==='Connection health' && document.querySelector('#description')?.textContent.length>0"));
+    await evaluate("document.querySelector('nav [data-mode=recorder]').click();document.querySelector('#reconnect-recorder').click();true");
+    await waitFor(()=>evaluate("latest?.recorder && latest.state==='running' && latest.marks.length===1"),15000);
+    await evaluate("document.querySelector('#cancel').click()");
+    await waitFor(()=>evaluate("controller===null && latest?.state==='stopped'"),20000);
+    assert.equal(await evaluate("privateReport(latest).includes('127.0.0.1')"),false);
+    assert.equal(await evaluate("privateReport(latest).includes('User marked')"),true);
+    console.log('PASS: native cross-layer recorder, marker, reload/reconnect, stop and redaction');
+    await delay(3200);
+    await evaluate("document.querySelector('nav [data-mode=proof]').click();"+setControls+"true");
+    for(let i=1;i<=3;i++) {
+      await evaluate("document.querySelector('#consent').checked=true;document.querySelector('#start').click();true");
+      await waitFor(()=>evaluate("controller===null && proofWindows.length==="+i),100000);
+      if(i<3)await delay(3200);
+    }
+    assert.equal(await evaluate("latest.trial_windows.length"),3);
+    assert.equal(await evaluate("evaluateProof(latest.trial_windows).metrics.length"),5);
+    assert.equal(await evaluate("privateReport(latest).includes('127.0.0.1')"),false);
+    console.log('PASS: actual three-window A/B/A trial and redacted comparison');
     await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
     await evaluate("document.querySelector('nav [data-mode=health]').click()");
     assert.equal(await evaluate("document.documentElement.scrollWidth<=window.innerWidth"),true);

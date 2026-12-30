@@ -10,6 +10,18 @@ const modes = {
     hint: 'Two direct web checks in two rounds, plus IPv4 ICMP to Cloudflare (1.1.1.1), Google (8.8.8.8) and the shared private next hop if available. No changes to your settings.',
     estimate: 'Up to 50 seconds', action: 'Check my connection'
   },
+  recorder: {
+    title: 'Incident recorder', description: 'Capture what happened when an intermittent problem occurred, even while the browser is in the background.',
+    fields: ['Target A · IPv4:port', 'Target B · IPv4:port'], values: ['1.1.1.1:443', '8.8.8.8:443'],
+    hint: 'Runs one bounded observation round at a time: ICMP to both targets and the shared private next hop, TCP connect to both ports, and an IPv4 system lookup of example.com. Three-second pause after each round. The local process keeps sampling after the browser is closed, up to 60 minutes; stop explicitly or close NetExplain to end it. Use authorized targets only.',
+    estimate: '1–60 minutes', action: 'Start incident recorder'
+  },
+  proof: {
+    title: 'Verify a network change', description: 'Compare the same reference measurements before a change, after it, and after returning to the original state.',
+    fields: ['Target A · IPv4:port', 'Target B · IPv4:port'], values: ['1.1.1.1:443', '8.8.8.8:443'],
+    hint: 'A/B/A: change only one setting or connection (VPN, DNS, Ethernet vs Wi-Fi) manually, if safe and permitted. NetExplain does not change settings or detect VPN state. Eight bounded rounds per phase, same ICMP/TCP targets and system lookup of example.com. A temporary or unstable change is not a verified improvement. If restoring the original setting is unsafe, do not run this experiment.',
+    estimate: 'Three short windows', action: 'Measure original state (A)'
+  },
   watch: {
     title: 'Live stability monitor', description: 'Catch intermittent disconnects and latency spikes across two paths. Compare them with your local next hop.',
     fields: ['Target A · IPv4', 'Target B · IPv4'], values: ['1.1.1.1', '8.8.8.8'],
@@ -81,26 +93,40 @@ const modes = {
 let mode = 'health', controller = null, baseline = null, latest = null;
 const historyItems = [];
 const isWatch = () => mode === 'watch' || mode === 'gaming';
+const isEvidenceMode = () => mode==='recorder'||mode==='proof';
+let liveRecorderID=null, proofWindows=[];
 
 function selectMode(next) {
   if (controller || !Object.hasOwn(modes, next)) return;
-  mode = next; baseline = null; latest = null;
+  mode = next; baseline = null; latest = null; proofWindows=[]; liveRecorderID=null;
   const cfg = modes[mode];
   el('title').textContent = cfg.title; el('description').textContent = cfg.description;
   el('first-label').textContent = cfg.fields[0]; el('second-label').textContent = cfg.fields[1] || '';
   el('first').value = cfg.values[0]; el('second').value = cfg.values[1] || '';
   el('first').placeholder = cfg.placeholders?.[0] || ''; el('second').placeholder = cfg.placeholders?.[1] || '';
   el('second-field').hidden = cfg.fields.length < 2; el('second').required = cfg.fields.length === 2;
-  el('duration-field').hidden = !isWatch(); el('duration').value = mode === 'gaming' ? '1' : '5';
+  el('duration-field').hidden = !isWatch()&&mode!=='recorder'; el('long-duration').hidden=mode!=='recorder'; el('duration').value = mode === 'gaming' ? '1' : '5';
+  el('proof-steps').hidden=mode!=='proof'; updateProofSteps();
+  el('mark-incident').hidden=true; el('reconnect-recorder').hidden=mode!=='recorder';
   el('quick').hidden = mode !== 'health';
   el('hint').textContent = cfg.hint; el('estimate').textContent = cfg.estimate;
   el('consent').checked = false; el('start').textContent = cfg.action; el('status').textContent = 'Ready';
+  el('first').disabled=false; el('second').disabled=false;
   el('output').hidden = true; el('raw').textContent = ''; el('details').replaceChildren(); el('recent').replaceChildren();
   document.querySelectorAll('nav button').forEach(button => {
     const active = button.dataset.mode === mode;
     button.classList.toggle('active', active);
     if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
   });
+}
+function updateProofSteps() {
+  const box=el('proof-steps'); box.replaceChildren();
+  for(const [i,label] of ['A · Original','B · One change','A · Restored'].entries()) {
+    const node=document.createElement('div');node.className='proof-step'+(i<proofWindows.length?' done':i===proofWindows.length?' current':'');
+    const strong=document.createElement('strong');strong.textContent=label;
+    const sub=document.createElement('span');sub.textContent=i<proofWindows.length?'Measured':i===proofWindows.length?'Next measurement':'Waiting';
+    node.append(strong,sub);box.append(node);
+  }
 }
 function metric(label, value) {
   const card = document.createElement('div'); card.className = 'metric';
@@ -227,13 +253,90 @@ function showWatch(data) {
   }
   el('chart-panel').hidden = false; pathTable(samples); drawChart(samples);
 }
+function evidenceFindingText(code) {
+  switch(code) {
+    case 'DNS_ONLY_SYMPTOM': return 'Both numeric TCP controls connected, but the system lookup failed. Check resolver behavior; repeat with Compare DNS.';
+    case 'SHARED_TCP_GATEWAY_REPLIED': return 'Both TCP controls failed while the selected private next hop answered. Investigate beyond that hop or shared filtering; this does not prove an ISP fault.';
+    case 'SHARED_TCP_GATEWAY_NO_REPLY': return 'Both TCP controls and the private next-hop echo failed. Check local link/router state; the router may also filter echo.';
+    case 'SHARED_TCP_NO_GATEWAY_EVIDENCE': return 'Both TCP controls failed without usable next-hop evidence. Inspect local connectivity, routing and service policy.';
+    case 'TARGET_A_TCP_SYMPTOM': case 'TARGET_B_TCP_SYMPTOM': return 'One TCP control connected and the other failed. Inspect the affected destination, port, path or filtering.';
+    case 'BOTH_TCP_DELAY_SPIKE': return 'Both TCP connection times exceeded their initial-session thresholds. Check concurrent transfers and compare another link.';
+    case 'TARGET_A_TCP_DELAY_SPIKE': case 'TARGET_B_TCP_DELAY_SPIKE': return 'One TCP control exceeded its initial-session threshold. Repeat before attributing the change.';
+    case 'TCP_OK_ECHO_NONRESPONSE': return 'Both TCP connections succeeded despite missing ICMP replies. Do not treat echo nonresponse alone as an application outage.';
+    case 'REFERENCE_OK': return 'The selected TCP controls and reference DNS check succeeded; this does not guarantee every application works.';
+    default: return 'There is not enough measured evidence to classify this round.';
+  }
+}
+function recorderTable(rounds) {
+  const table=document.createElement('table'),head=document.createElement('thead'),hr=document.createElement('tr');
+  for(const label of ['Time (local)','TCP A','TCP B','DNS','Observed pattern']) {
+    const th=document.createElement('th');th.scope='col';th.textContent=label;hr.append(th);
+  }
+  head.append(hr);table.append(head);const body=document.createElement('tbody');
+  for(const r of rounds.slice(-20).reverse()) {
+    const tr=document.createElement('tr');
+    for(const val of [new Date(r.at).toLocaleTimeString(),evidenceText(r.tcp_a),evidenceText(r.tcp_b),evidenceText(r.dns),readable(r.finding)]) {
+      const td=document.createElement('td');td.textContent=val;tr.append(td);
+    }
+    body.append(tr);
+  }
+  table.append(body);el('recent').replaceChildren(table);
+}
+function showRecorder(data) {
+  const rounds=data.rounds, incidents=data.incidents||[], marks=data.marks||[];
+  metric('Completed rounds',String(rounds.length));metric('Repeated incident groups',String(incidents.filter(i=>i.rounds>=2).length));
+  const A=evidenceStats(rounds,'tcp_a'),B=evidenceStats(rounds,'tcp_b'),D=evidenceStats(rounds,'dns');
+  const ratio=x=>x.success+x.failed?x.success+'/'+(x.success+x.failed):'Not measured';
+  metric('TCP A connected',ratio(A));metric('TCP B connected',ratio(B));
+  metric('DNS lookups',ratio(D));metric('User markers',String(marks.length));
+  const last=rounds.at(-1);
+  el('conclusion').textContent=last?evidenceFindingText(last.finding):'Waiting for the first complete observation.';
+  el('limitation').textContent='Sampled reference TCP/DNS/IPv4 ICMP only. First 12 paired successful rounds establish a frozen descriptive TCP delay baseline. Short gaps between probes may be missed. Group times are observed samples, not exact outage boundaries. DNS may cache; no ISP or game-protocol proof.';
+  if(last) evidence('Latest pattern: '+readable(last.finding)+' · initial-session TCP thresholds: '+ms(last.threshold_a_ms)+' / '+ms(last.threshold_b_ms));
+  for(const i of incidents.slice(-12).reverse()) {
+    evidence((i.rounds>=2?'Repeated':'Isolated')+' · '+new Date(i.first_observed).toLocaleTimeString()+' – '+new Date(i.last_observed).toLocaleTimeString()+' · '+i.rounds+' round(s) · '+evidenceFindingText(i.finding));
+  }
+  for(const m of marks.slice(-12).reverse()) {
+    const match=matchMarker(m,rounds);
+    evidence('You marked '+new Date(m).toLocaleTimeString()+' · '+(match?readable(match.finding)+' ('+(match.distance/1000).toFixed(1)+' s from observed round)':'no round within 10 seconds'));
+  }
+  el('chart-panel').hidden=!rounds.length;
+  const recent=rounds.slice(-180).map(r=>({timestamp:r.at,gateway:r.gateway,a:r.echo_a,b:r.echo_b}));
+  recorderTable(rounds);if(recent.length)drawChart(recent);
+}
+function showProof(data) {
+  const result=evaluateProof(data.trial_windows);
+  metric('Completed phases',data.trial_windows.length+'/3');
+  metric('Observed outcome',readable(result.verdict));
+  const messages={
+    OBSERVED_IMPROVEMENT:'At least one metric improved in B relative to both original-state windows. This supports a repeatable observed improvement; it is not proof of cause.',
+    OBSERVED_DEGRADATION:'At least one metric worsened in B relative to both original-state windows.',
+    TRADE_OFF:'Some measured metrics improved while others worsened. Review each metric before choosing a setting.',
+    NO_CLEAR_CHANGE:'No measured metric showed a clear reversible improvement or degradation. This is not proof of equivalence.',
+    INSUFFICIENT:'The completed windows did not supply enough valid measurements.',
+    INCOMPLETE_OR_MISMATCHED:'Complete all three matching phases to evaluate reversibility.'
+  };
+  el('conclusion').textContent=messages[result.verdict];
+  el('limitation').textContent='User-labeled sequential A/B/A trial. Response improvements require at least two more successes out of eight than both A windows. Delay comparisons require eight valid successes in every window, stable A medians, and at least 5 ms and 20% changes. Not randomized, not a significance test, and no causal or game-protocol guarantee.';
+  for(const m of result.metrics) {
+    evidence(m.label+' · '+readable(m.verdict)+' · '+m.stats.map((s,i)=>['A original','B change','A restored'][i]+': '+s.success+'/8, median '+ms(s.median)).join(' | '));
+  }
+  if(!result.metrics.length) {
+    data.trial_windows.forEach((w,i)=>evidence(['A original','B change','A restored'][i]+' · '+w.rounds.length+' completed rounds'));
+  }
+}
+
 function render(data, title = modes[mode].title) {
   latest = data; el('results-title').textContent = title+' · results';
   el('output').hidden = false; el('chart-panel').hidden = true;
   el('summary').replaceChildren(); el('details').replaceChildren();
-  el('raw').textContent = JSON.stringify(data, null, 2);
+  el('raw').textContent = data.recorder&&(data.state==='running'||data.state==='stopping')?'Full raw observations will be available when recording stops.':JSON.stringify(data, null, 2);
   el('conclusion').textContent = ''; el('limitation').textContent = '';
-  if (data.snapshots) {
+  if (data.trial_windows) {
+    showProof(data);
+  } else if (data.recorder) {
+    showRecorder(data);
+  } else if (data.snapshots) {
     showWatch(data);
   } else if (data.paths && data.web) {
     const p = data.paths;
@@ -272,13 +375,14 @@ function render(data, title = modes[mode].title) {
 }
 function busy(value) {
   el('start').disabled = value; el('cancel').disabled = !value;
-  el('first').disabled = value || baseline !== null; el('second').disabled = value; el('consent').disabled = value; el('duration').disabled = value;
+  el('first').disabled = value || baseline !== null || (mode==='proof'&&proofWindows.length>0&&proofWindows.length<3); el('second').disabled = value || (mode==='proof'&&proofWindows.length>0&&proofWindows.length<3); el('consent').disabled = value; el('duration').disabled = value;
   el('export').disabled = value; el('share').disabled = value; el('clear').disabled=value;
+  el('reconnect-recorder').disabled=value; el('mark-incident').hidden=!(value&&mode==='recorder'&&liveRecorderID!==null);
   document.querySelectorAll('nav button,[data-shortcut]').forEach(button => { button.disabled = value; });
 }
 function remember(data) {
   historyItems.unshift({mode, date: new Date().toLocaleTimeString(), data});
-  if (historyItems.length > 20) historyItems.pop();
+  while(historyItems.length>20 || (historyItems.length>1&&historyItems.reduce((n,item)=>n+(item.data.recorder?item.data.rounds.length:0),0)>2400)) historyItems.pop();
   updateHistory();
 }
 function updateHistory() {
@@ -289,8 +393,8 @@ function updateHistory() {
     button.addEventListener('click', () => { if (!controller) render(item.data,modes[item.mode].title+' · '+item.date); }); list.append(button);
   });
 }
-async function request(args, signal) {
-  const response = await fetch('/api/probe',{method:'POST',headers:{'Content-Type':'application/json','X-NetExplain-Session':token},body:JSON.stringify(args),signal,cache:'no-store'});
+async function request(args, signal, endpoint='/api/probe') {
+  const response = await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-NetExplain-Session':token},body:JSON.stringify(args),signal,cache:'no-store'});
   if (!response.ok) throw new Error(await response.text());
   return response.json();
 }
@@ -320,6 +424,79 @@ async function watch(signal, first, second, minutes) {
   if (data.snapshots.length) { render(data); remember(data); }
   if (data.state!=='interrupted') el('status').textContent=data.state==='stopped'?'Stopped · partial results preserved':'Finished';
 }
+async function recorderRequest(args,signal) { return request(args,signal,'/api/recorder'); }
+function recorderData(view,previous) {
+  const rounds=previous?previous.rounds:[];
+  if(view.from!==rounds.length||view.count!==rounds.length+(view.rounds||[]).length||previous&&view.id!==previous.id) throw new Error('Recording cursor changed. Reconnect to the current session.');
+  return {...view,recorder:true,rounds:rounds.concat(view.rounds||[]),incidents:view.incidents||[],marks:view.marks||[]};
+}
+async function followRecorder(view,signal) {
+  let data=recorderData(view,null);liveRecorderID=data.id;
+  el('cancel').disabled=false;el('mark-incident').hidden=mode!=='recorder'||data.state!=='running';
+  render(data);
+  while(data.state==='running'||data.state==='stopping') {
+    el('status').textContent='Recording · '+data.rounds.length+' complete rounds · '+readable(data.state);
+    await pause(2500,signal); if(signal.aborted)throw new DOMException('Canceled','AbortError');
+    const next=await recorderRequest(['status',String(data.id),String(data.rounds.length)],signal);
+    data=recorderData(next,data);render(data);
+  }
+  liveRecorderID=null;el('mark-incident').hidden=true;
+  return data;
+}
+async function runEvidence(first,second,signal) {
+  if(mode==='proof'&&proofWindows.length===3) {
+    proofWindows=[];updateProofSteps();
+  }
+  const trial=mode==='proof';
+  const duration=trial?'trial':el('duration').value;
+  if(!['1','5','15','60','trial'].includes(duration))throw new Error('Invalid recorder duration');
+  if(trial&&proofWindows.length) {
+    first=proofWindows[0].plan.first;second=proofWindows[0].plan.second;
+  }
+  el('cancel').disabled=true;
+  const view=await recorderRequest(['start',first,second,duration],signal);
+  const data=await followRecorder(view,signal);
+  if(!trial) {
+    remember(data);el('status').textContent=data.state==='finished'?'Finished':'Stopped · partial results preserved';return;
+  }
+  if(data.state!=='finished'||data.rounds.length!==8) {
+    remember(data);el('status').textContent='Phase incomplete; repeat this phase in the same state.';return;
+  }
+  proofWindows.push(data);updateProofSteps();
+  const report={trial_windows:proofWindows.slice()};render(report);
+  if(proofWindows.length===3) {
+    remember(report);el('status').textContent='Finished · reversible comparison';el('start').textContent='Start a new A/B/A experiment';
+    el('first').disabled=false;el('second').disabled=false;
+  } else {
+    el('consent').checked=false;
+    el('start').textContent=proofWindows.length===1?'Measure changed state (B)':'Measure restored state (A)';
+    el('status').textContent=proofWindows.length===1?'Change just one setting manually, if safe. Wait at least 3 seconds, re-authorize, then measure B.':'Restore the original setting only if safe. Wait at least 3 seconds, re-authorize, then measure A again.';
+  }
+}
+async function reconnectRecorder() {
+  if(controller||mode!=='recorder'||!/^[a-f0-9]{64}$/.test(token))return;
+  controller=new AbortController();busy(true);el('cancel').disabled=true;el('status').textContent='Connecting to the local recorder…';
+  try {
+    const view=await recorderRequest(['status','0','0'],controller.signal);
+    const data=await followRecorder(view,controller.signal);remember(data);
+    el('status').textContent='Recording '+readable(data.state);
+  } catch(error) {
+    el('status').textContent='Could not reconnect: '+error.message.slice(0,170);
+  } finally {controller=null;liveRecorderID=null;busy(false);}
+}
+async function stopActive() {
+  if(liveRecorderID!==null) {
+    try {
+      el('cancel').disabled=true;await recorderRequest(['stop',String(liveRecorderID)]);el('status').textContent='Stopping after the bounded in-flight round…';
+    } catch(error) {el('cancel').disabled=false;el('status').textContent='Stop request failed. Retry or close the NetExplain process.';}
+  } else controller?.abort();
+}
+async function markActive() {
+  if(liveRecorderID===null)return;
+  try {await recorderRequest(['mark',String(liveRecorderID)]);el('status').textContent='Problem marked locally; matching nearby observations…';}
+  catch(error) {el('status').textContent='Marker not saved: '+error.message.slice(0,130);}
+}
+
 async function probe(event) {
   event.preventDefault(); if (controller) return;
   if (!/^[a-f0-9]{64}$/.test(token)) { el('status').textContent = 'Invalid session. Reopen the private link printed by NetExplain.'; return; }
@@ -331,7 +508,9 @@ async function probe(event) {
   controller = new AbortController(); busy(true); el('status').textContent = 'Measuring…';
   if (!baseline) { el('output').hidden=true; latest=null; }
   try {
-    if (isWatch()) {
+    if (isEvidenceMode()) {
+      await runEvidence(first,second,controller.signal);
+    } else if (isWatch()) {
       if (![1,5,15].includes(minutes)) throw new Error('Invalid monitoring duration');
       await watch(controller.signal,first,second,minutes);
     } else {
@@ -344,8 +523,8 @@ async function probe(event) {
         const comparison = {before:baseline, after:data}; render(comparison); remember(comparison); baseline = null; el('start').textContent = modes[mode].action; el('status').textContent = 'Finished';
       } else { render(data); remember(data); el('status').textContent = 'Finished'; }
     }
-  } catch (error) { el('status').textContent = error.name === 'AbortError' ? 'Canceled' : error.message.slice(0,350); }
-  finally { controller = null; busy(false); }
+  } catch (error) { el('status').textContent = error.name === 'AbortError' ? 'Canceled' : (isEvidenceMode()?'Recorder: reconnect in Incident recorder if the session is still active; ':'')+error.message.slice(0,250); }
+  finally { controller = null; liveRecorderID=null; busy(false); }
 }
 
 function download(content, name, type) {
@@ -354,8 +533,10 @@ function download(content, name, type) {
 }
 document.querySelectorAll('nav button').forEach(button => button.addEventListener('click',()=>selectMode(button.dataset.mode)));
 document.querySelectorAll('[data-shortcut]').forEach(button=>button.addEventListener('click',()=>{selectMode(button.dataset.shortcut);el('first').focus();}));
-el('probe').addEventListener('submit',probe); el('cancel').addEventListener('click',()=>controller?.abort());
-el('clear').addEventListener('click',()=>{if(!controller) selectMode(mode);});
+el('probe').addEventListener('submit',probe); el('cancel').addEventListener('click',stopActive);
+el('mark-incident').addEventListener('click',markActive);
+el('reconnect-recorder').addEventListener('click',reconnectRecorder);
+el('clear').addEventListener('click',async()=>{if(!controller) {if(latest?.recorder&&latest.state!=='running'&&latest.state!=='stopping') {try {await recorderRequest(['clear',String(latest.id)]);} catch { /* Older history item or session replaced. */ }} selectMode(mode);}});
 el('erase').addEventListener('click',()=>{historyItems.length=0;updateHistory();});
 el('export').addEventListener('click',()=>{
   if (!latest || controller) return;

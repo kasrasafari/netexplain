@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.2.0 (development preview)
+
+- Add Evidence Lab: an explicitly started, bounded local incident recorder and reversible A/B/A change experiment.
+- Correlate paired numeric TCP, system reference DNS, IPv4 ICMP and private next-hop observations; distinguish observed failures, unavailable operations and echo-only nonresponses.
+- Freeze a descriptive TCP delay threshold from 12 initial paired successful rounds; group nearby repeated symptoms; timestamp user-reported problems without collecting application contents.
+- Keep one active session in memory, sample in the local backend even when the page is closed, allow reconnection, stop and redacted export.
+- Compare eight completed rounds per A/B/A phase with identical targets, explicit minimum effect thresholds, stable original windows and abstention on missing or inconsistent observations.
+- Preserve security gates and existing diagnostics. No new runtime libraries, administrator rights, automatic setting changes or remote backend.
+
+
 ## v1.1.0 (development preview)
 
 - Redesign the dashboard around common user problems; prefill disclosed reference targets and preserve opt-in consent.

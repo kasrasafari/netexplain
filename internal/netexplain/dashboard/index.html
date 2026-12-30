@@ -15,6 +15,8 @@
   <nav aria-label="Diagnostics">
     <p class="nav-label">GET STARTED</p>
     <button data-mode="health" class="active">Connection health</button>
+    <button data-mode="recorder">Incident recorder</button>
+    <button data-mode="proof">Verify a network change</button>
     <button data-mode="watch">Live stability monitor</button>
     <button data-mode="gaming">Gaming &amp; calls</button>
     <p class="nav-label">TROUBLESHOOT</p>
@@ -35,10 +37,10 @@
 <main id="workspace">
   <header class="topbar"><div><p class="eyebrow">NETWORK WORKSPACE</p><h1 id="title">Connection health</h1><p id="description"></p></div><div class="privacy"><span class="local-dot"></span> Private by design</div></header>
   <section id="quick" class="quick-grid" aria-label="Common problems">
-    <button data-shortcut="watch"><strong>Internet keeps dropping</strong><small>Record time-stamped evidence</small><span aria-hidden="true">→</span></button>
+    <button data-shortcut="recorder"><strong>Internet keeps dropping</strong><small>Capture a cross-layer incident</small><span aria-hidden="true">→</span></button>
     <button data-shortcut="gaming"><strong>Games or calls lag</strong><small>Watch ping and response gaps</small><span aria-hidden="true">→</span></button>
     <button data-shortcut="diagnose"><strong>A website won't open</strong><small>Find the failing network layer</small><span aria-hidden="true">→</span></button>
-    <button data-shortcut="dns-rank"><strong>DNS feels slow</strong><small>Compare available resolvers</small><span aria-hidden="true">→</span></button>
+    <button data-shortcut="proof"><strong>Did a change really help?</strong><small>Verify before, after and restored</small><span aria-hidden="true">→</span></button>
   </section>
   <section class="panel setup" aria-labelledby="setup-title">
     <div class="section-heading"><h2 id="setup-title">Run a check</h2><span id="estimate" class="pill"></span></div>
@@ -46,11 +48,12 @@
       <div class="fields">
         <div><label id="first-label" for="first">Website A</label><input id="first" required maxlength="4096" autocomplete="off" spellcheck="false"></div>
         <div id="second-field"><label id="second-label" for="second">Website B</label><input id="second" maxlength="4096" autocomplete="off" spellcheck="false"></div>
-        <div id="duration-field" hidden><label for="duration">Monitor duration</label><select id="duration"><option value="1">1 minute</option><option value="5" selected>5 minutes</option><option value="15">15 minutes</option></select></div>
+        <div id="duration-field" hidden><label for="duration">Monitor duration</label><select id="duration"><option value="1">1 minute</option><option value="5" selected>5 minutes</option><option value="15">15 minutes</option><option value="60" id="long-duration" hidden>60 minutes</option></select></div>
       </div>
+      <div id="proof-steps" class="proof-steps" hidden></div>
       <p id="hint" class="hint"></p>
       <label class="consent"><input type="checkbox" id="consent" required><span>I authorize these probes and understand which destinations receive traffic.</span></label>
-      <div class="actions"><button class="primary" id="start" type="submit">Run diagnostic</button><button id="cancel" type="button" disabled>Stop</button><span id="status" role="status" aria-live="polite">Ready</span></div>
+      <div class="actions"><button class="primary" id="start" type="submit">Run diagnostic</button><button id="cancel" type="button" disabled>Stop</button><button id="mark-incident" type="button" hidden>Mark a problem now</button><button id="reconnect-recorder" type="button" hidden>Reconnect to recording</button><span id="status" role="status" aria-live="polite">Ready</span></div>
     </form>
   </section>
   <section id="output" hidden aria-labelledby="results-title">
