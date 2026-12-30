@@ -116,7 +116,9 @@ func TestEvidenceRoundConcurrent(t *testing.T) {
 	}
 	ok := func(context.Context) error { return nil }
 	fail := func(context.Context) error { return context.DeadlineExceeded }
-	path := func(context.Context) pathSnapshot { return pathSnapshot{A: echoResult{Status: "REPLY"}, B: echoResult{Status: "NO_REPLY"}} }
+	path := func(context.Context) pathSnapshot {
+		return pathSnapshot{A: echoResult{Status: "REPLY"}, B: echoResult{Status: "NO_REPLY"}}
+	}
 	r := evidenceRoundWith(t.Context(), p, path, ok, fail, ok)
 	if r.EchoA.Status != "REPLY" || r.TCPA.Status != "PASS" || r.TCPB.Status != "TIMEOUT" || r.DNS.Status != "PASS" || r.Finished.Before(r.At) {
 		t.Fatal(r)
