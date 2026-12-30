@@ -30,17 +30,17 @@ Run Make in a trusted, non-root Linux checkout with Bash, GNU Make, Git, Python 
 | `make verify` | Run local checks and require the native networking probe. |
 | `make fuzz` | Exercise the target parser for 60 seconds with two workers. |
 | `make benchmark` | Collect three samples per benchmark. See [measurement guidance](benchmarks.md). |
-| `make cross-build` | Compile five diagnostic targets and verify SHA256SUMS in .local/release. |
-| `make audit-offline` | Rebuild and scan five source and binary pairs with a verified local database. |
+| `make cross-build` | Compile Windows x64 and verify SHA256SUMS in .local/release. |
+| `make audit-offline` | Rebuild and scan the Windows x64 source and binary pair with a verified local database. |
 | `make secrets` | Scan Git publication candidates, exact staged blobs and committed history with Gitleaks. |
-| `make vulnerability` | Check the host source and all five source and binary pairs against the official Go database online. |
+| `make vulnerability` | Check the host source and Windows x64 source and binary against the official Go database online. |
 | `make release-check` | Require verification, fuzzing, a successful vulnerability scan, a clean committed checkout, benchmarks and cross-builds. |
 
 The full security workflow requires Git history. A source tree without Git metadata can still be built and tested with the direct Go commands. The [CI definition](../.github/workflows/ci.yml) records pinned tool versions. Gitleaks 8.16 uses detect and newer versions can use dir and git. Staticcheck and GolangCI-Lint v2 are required for linting.
 
 ## Release policy
 
-The Verify workflow runs native jobs on Linux, Windows and macOS with Go 1.26.12 and stable. Separate analysis and vulnerability jobs check source, tests, secrets, builds and the official database. The release-gate job requires all three job groups to succeed. Neither the workflow nor Make publishes files.
+The Verify workflow runs native Windows x64 jobs with Go 1.26.12 and stable, retaining race, coverage and cgo-free tests. Linux-hosted analysis and vulnerability jobs check source, tests, secrets, Windows builds and the official database. The release-gate requires all three groups; a gated Windows preview is then downloaded and executed on a Windows runner to check its SHA256, version, dashboard assets, session authorization and loopback diagnostics. All seven jobs must succeed on the exact release revision. No macOS or Linux executable is released. Neither Verify nor Make publishes releases.
 
 Treat HTTP 403, unavailable databases, skipped jobs and inconclusive results as blockers. Require the exact revision to pass hosted CI and the release check. Verify the SHA256SUMS manifest again before distributing any binary. Cross-build success alone does not establish native support.
 

@@ -3,9 +3,9 @@
 [![Verify](https://github.com/kasrasafari/netexplain/actions/workflows/ci.yml/badge.svg)](https://github.com/kasrasafari/netexplain/actions/workflows/ci.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Go 1.26.12+](https://img.shields.io/badge/Go-1.26.12%2B-00ADD8)](go.mod)
-[![Build targets](https://img.shields.io/badge/targets-Linux%20%7C%20Windows%20%7C%20macOS-475569)](#platforms)
+[![Build targets](https://img.shields.io/badge/target-Windows%20x64-475569)](#platforms)
 
-NetExplain is a local-first network diagnostic application with a browser-based local graphical dashboard and a command-line interface. It combines bounded network measurements with evidence-based troubleshooting and suggested next steps.
+NetExplain is a local-first Windows x64 network diagnostic application with a browser-based local graphical dashboard and a command-line interface. It combines bounded network measurements with evidence-based troubleshooting and suggested next steps.
 
 ```sh
 netexplain check https://example.com --verbose
@@ -19,7 +19,7 @@ The graphical dashboard runs in your existing browser and communicates with the 
 
 The new dashboard includes paired website troubleshooting, DNS resolver comparison, TCP connection timing, authorized UDP echo, finite monitoring, VPN comparison, and manual/automatic download-load comparisons. The automatic test needs an authorized download URL, consumes at most 16 MiB of payload within 12 seconds, and does not claim link saturation. The app does not configure networking or infer raw packet loss from TCP errors. Use only endpoints you are authorized to measure. See [development methodology and remaining gates](docs/v3-development.md).
 
-**Download:** use the [GitHub Releases page](https://github.com/kasrasafari/netexplain/releases) and verify your executable against `SHA256SUMS`. The executables are unsigned. The experimental build artifacts in Actions expire after 30 days.
+**Download:** use the [GitHub Releases page](https://github.com/kasrasafari/netexplain/releases) for `NetExplain-Windows-x64.exe` and its `SHA256SUMS`. Verify the checksum before running. The executable is unsigned. The experimental build artifacts in Actions expire after 30 days.
 
 ## What you can investigate
 
@@ -38,10 +38,17 @@ The new dashboard includes paired website troubleshooting, DNS resolver comparis
 
 ## Download and open the interactive menu
 
-Download the executable for your platform and `SHA256SUMS` from the
-[release page](https://github.com/kasrasafari/netexplain/releases). Compare the executable's SHA256 with the published manifest before running it.
+Download `NetExplain-Windows-x64.exe` and `SHA256SUMS` from the
+[release page](https://github.com/kasrasafari/netexplain/releases). Compare the executable's SHA256 with the published manifest before running it. In PowerShell, from the download directory:
 
-On Windows, double-click the executable from File Explorer to open the local graphical dashboard, with a console to stop the service. If the browser does not open, copy the private link from the console. Native Explorer double-click behavior has not been manually verified. Run `netexplain menu` explicitly to choose the terminal interface. On Linux and macOS, make the binary executable and use `netexplain desktop` or `netexplain menu`.
+```powershell
+$expected = (Get-Content .\SHA256SUMS -Raw).Trim() -split '\s+'
+if ($expected.Count -ne 2 -or $expected[1] -ne 'NetExplain-Windows-x64.exe' -or $expected[0] -notmatch '^[0-9a-f]{64}$') { throw 'Invalid checksum manifest' }
+if ((Get-FileHash .\NetExplain-Windows-x64.exe -Algorithm SHA256).Hash -ne $expected[0]) { throw 'SHA256 mismatch — do not run' }
+.\NetExplain-Windows-x64.exe
+```
+
+On Windows, double-click the executable from File Explorer to open the local graphical dashboard, with a console to stop the service. If the browser does not open, copy the private link from the console. Native Explorer double-click behavior has not been manually verified. Run `netexplain menu` explicitly to choose the terminal interface.
 
 The menu includes full diagnostics, stage-focused DNS/TCP/TLS/HTTP views, IPv4-only and IPv6-only checks, dual-stack comparison, optional JSON export, timeout settings and help. Focused views run the same bounded full HTTP(S) probe; they are not isolated DNS/TCP/TLS tools. JSON export asks for confirmation and creates a new file in the current folder without overwriting existing files. Only share reports after reviewing their contents.
 
@@ -50,15 +57,6 @@ Colors are enabled for supported terminals (Windows Terminal on Windows); other 
 ## Install from source
 
 Use a maintained [Go toolchain](https://go.dev/dl/) supporting Go 1.26.12 or newer. Open a terminal at the root of the source tree, where `go.mod` lives. These commands create a standalone executable for the current machine. No third-party Go modules, runtime service, account or administrator privileges are required.
-
-### Linux and macOS
-
-```sh
-mkdir -p "$HOME/.local/bin"
-CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-s -w" -o "$HOME/.local/bin/netexplain" .
-export PATH="$HOME/.local/bin:$PATH"
-netexplain version
-```
 
 ### Windows PowerShell
 
@@ -161,7 +159,7 @@ A missing IPv6 address alone does not establish a broken IPv6 route. A TCP refus
 
 ## Platforms
 
-Build targets are Linux amd64 and arm64, Windows amd64, and macOS amd64 and arm64. Cross-compilation checks that code builds. Native tests exercise the host operating system. Confirm the [workflow results](https://github.com/kasrasafari/netexplain/actions/workflows/ci.yml) for the revision you intend to use.
+The v1.0 release target is Windows x64 (Windows 10/11 intended). Native CI runs on GitHub-hosted Windows, including a smoke test of the exact portable artifact. A physical Windows 10/11 desktop and Explorer/browser-launch test remain unverified. Linux runners perform analysis and build tooling; Linux and macOS are not supported release targets for v1.0. Confirm the [workflow results](https://github.com/kasrasafari/netexplain/actions/workflows/ci.yml) for the revision you intend to use.
 
 WSL and native Windows can use different DNS paths, IPv6 routes and certificate stores. Compare results from the affected environment before drawing conclusions.
 

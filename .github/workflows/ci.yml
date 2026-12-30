@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [windows-latest]
         go: ['1.26.12', stable]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -39,6 +39,20 @@ jobs:
           awk 'NR > 1 {total += $2; if ($3 > 0) hit += $2} END {exit (!total || hit * 100 < total * 90)}' coverage.out
           CGO_ENABLED=0 go test -count=1 ./...
           go test -race -count=1 ./...
+      - name: Execute the Windows portable build
+        shell: bash
+        env:
+          CGO_ENABLED: '0'
+          GOPROXY: 'off'
+          GOTOOLCHAIN: local
+          GOVCS: '*:off'
+        run: |
+          set -euo pipefail
+          mkdir -p .local/windows-smoke
+          go build -mod=readonly -buildvcs=false -trimpath -ldflags='-s -w' -o .local/windows-smoke/NetExplain-Windows-x64.exe .
+          test "$(.local/windows-smoke/NetExplain-Windows-x64.exe --version | tr -d '\r')" = 'NetExplain 1.0.0'
+          .local/windows-smoke/NetExplain-Windows-x64.exe --help
+          node --check dashboard/app.js
 
   analysis:
     runs-on: ubuntu-latest
@@ -64,7 +78,7 @@ jobs:
       - run: make lint
       - run: make fuzz
       - run: make cross-build
-      - run: cd .local/release && sha256sum -c SHA256SUMS && ./netexplain-linux-amd64 --version
+      - run: cd .local/release && sha256sum --strict -c SHA256SUMS && go version -m NetExplain-Windows-x64.exe
 
   vulnerabilities:
     runs-on: ubuntu-latest
@@ -108,7 +122,7 @@ jobs:
         with:
           go-version: '1.26.12'
           cache: false
-      - name: Build and verify all preview executables
+      - name: Build and verify Windows portable executable
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
@@ -117,22 +131,81 @@ jobs:
           make vulnerability
           cd .local/release
           sha256sum -c SHA256SUMS
-          ./netexplain-linux-amd64 --version
+          test "$(wc -l < SHA256SUMS)" -eq 1
+          test "$(awk '{print $2}' SHA256SUMS)" = 'NetExplain-Windows-x64.exe'
+          go version -m NetExplain-Windows-x64.exe | grep -E 'GOOS=windows$'
+          go version -m NetExplain-Windows-x64.exe | grep -E 'GOARCH=amd64$'
       - name: Upload Windows portable preview
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: NetExplain-v1-Windows-x64
           path: |
-            .local/release/netexplain-windows-amd64.exe
+            .local/release/NetExplain-Windows-x64.exe
             .local/release/SHA256SUMS
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 30
-      - name: Upload all platform builds
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+
+  windows-artifact-smoke:
+    needs: [downloadable-preview]
+    if: needs.downloadable-preview.result == 'success'
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: NetExplain-v1-All-platforms
-          path: .local/release/
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 30
+          name: NetExplain-v1-Windows-x64
+          path: portable
+      - name: Verify and exercise the exact portable artifact
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(Get-ChildItem -LiteralPath portable -Force)
+          if ($files.Count -ne 2) { throw 'Unexpected artifact contents' }
+          $exe = (Get-Item -LiteralPath portable/NetExplain-Windows-x64.exe).FullName
+          $manifest = @(Get-Content -LiteralPath portable/SHA256SUMS)
+          if ($manifest.Count -ne 1 -or $manifest[0] -notmatch '^([0-9a-f]{64})  NetExplain-Windows-x64\.exe$') { throw 'Invalid checksum manifest' }
+          $expected = $Matches[1]
+          if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne $expected) { throw 'Artifact checksum mismatch' }
+          if ((& $exe --version) -ne 'NetExplain 1.0.0' -or $LASTEXITCODE -ne 0) { throw 'Wrong version' }
+          $stdout = Join-Path $env:RUNNER_TEMP 'netexplain-smoke-output.txt'
+          $stderr = Join-Path $env:RUNNER_TEMP 'netexplain-smoke-error.txt'
+          $p = $null
+          $stage = 'dashboard startup'
+          try {
+            $p = Start-Process -FilePath $exe -ArgumentList 'dashboard' -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+            $origin = $null
+            for ($i = 0; $i -lt 50; $i++) {
+              if ($p.HasExited) { throw 'Dashboard exited prematurely' }
+              $data = Get-Content -LiteralPath $stdout -Raw -ErrorAction SilentlyContinue
+              if ($data -match '(http://127\.0\.0\.1:[0-9]+/)#([0-9a-f]{64})') {
+                $base = $Matches[1]
+                $session = $Matches[2]
+                $origin = $base.TrimEnd('/')
+                break
+              }
+              Start-Sleep -Milliseconds 200
+            }
+            if (-not $origin) { throw 'Dashboard did not start' }
+            $stage = 'embedded assets'
+            foreach ($path in @('', 'style.css', 'app.js')) {
+              $response = Invoke-WebRequest -Uri ($base + $path) -NoProxy -TimeoutSec 5
+              if ($response.StatusCode -ne 200 -or $response.RawContentLength -le 0) { throw 'Missing dashboard asset' }
+            }
+            $headers = @{ Origin = $origin; 'X-NetExplain-Session' = $session }
+            $payload = ConvertTo-Json -Compress -InputObject @('latency', ([Uri]$origin).Authority)
+            $stage = 'unauthenticated request rejection'
+            $denied = Invoke-WebRequest -Uri ($base + 'api/probe') -Method Post -ContentType 'application/json' -Body $payload -NoProxy -TimeoutSec 5 -SkipHttpErrorCheck
+            if ($denied.StatusCode -ne 403) { throw 'Unauthenticated diagnostic was not rejected' }
+            $stage = 'authorized loopback diagnostic'
+            $result = Invoke-RestMethod -Uri ($base + 'api/probe') -Method Post -Headers $headers -ContentType 'application/json' -Body $payload -NoProxy -TimeoutSec 45
+            if ($result.summary.attempted -ne 10 -or $result.summary.succeeded -ne 10) { throw 'Loopback diagnostic failed' }
+            Write-Host "Verified Windows artifact SHA256: $expected"
+            Write-Host 'PASS: portable executable, dashboard assets, session authorization and end-to-end loopback diagnosis'
+          } catch {
+            throw "Windows portable dashboard smoke test failed: $stage"
+          } finally {
+            if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+            if ($p) { $p.WaitForExit(5000) | Out-Null; $p.Dispose() }
+            Remove-Item -LiteralPath $stdout, $stderr -Force -ErrorAction SilentlyContinue
+          }

@@ -30,7 +30,7 @@ require_go() {
   fi
 }
 if [[ $1 == clean ]]; then
-  for f in "$base/bin/"{netexplain,netexplain-dev} "$base/reports/"{coverage.out,benchmark.txt} "$base/release/"{netexplain-linux-amd64,netexplain-linux-arm64,netexplain-windows-amd64.exe,netexplain-darwin-amd64,netexplain-darwin-arm64,SHA256SUMS}; do
+  for f in "$base/bin/"{netexplain,netexplain-dev} "$base/reports/"{coverage.out,benchmark.txt} "$base/release/"{netexplain-linux-amd64,netexplain-linux-arm64,netexplain-windows-amd64.exe,netexplain-darwin-amd64,netexplain-darwin-arm64,NetExplain-Windows-x64.exe,SHA256SUMS}; do
     if [[ -f $f && ! -L $f ]]; then unlink "$f"; fi
   done
   exit
@@ -206,9 +206,8 @@ release() (
   fi
   cd "$base/release"
   names=()
-  for platform in linux/amd64 linux/arm64 windows/amd64 darwin/amd64 darwin/arm64; do
-    name=netexplain-${platform/\//-}
-    if [[ $platform == windows/* ]]; then name+=.exe; fi
+  for platform in windows/amd64; do
+    name=NetExplain-Windows-x64.exe
     [[ ! -L $name && ! -d $name ]] || exit 2
     export GOOS=${platform%/*} GOARCH=${platform#*/} CGO_ENABLED=0
     go build -trimpath -ldflags='-s -w' -o "$name" "$root"

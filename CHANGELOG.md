@@ -7,7 +7,8 @@
 - Add DNS resolver comparisons, TCP timing, authorized UDP echo and finite monitoring.
 - Add manual VPN and load comparisons plus opt-in, byte/time-bounded download measurement.
 - Preserve the CLI and existing network destination and TLS protections.
-- Browser-based dashboard, unsigned binaries; no claim of native GUI, link saturation or actual game RTT.
+- Windows x64 only for the public v1.0 release; keep native Windows and security gates, and smoke-test the exact executable on Windows.
+- Browser-based dashboard, unsigned executable; no claim of native GUI, link saturation or actual game RTT.
 
 ## v0.2.0
 
