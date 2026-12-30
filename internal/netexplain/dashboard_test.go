@@ -27,6 +27,7 @@ func TestDashboardBoundary(t *testing.T) {
 		{"GET", "/", host, "", "", "", "", 200},
 		{"GET", "/style.css", host, "", "", "", "", 200},
 		{"GET", "/app.js", host, "", "", "", "", 200},
+		{"GET", "/logic.js", host, "", "", "", "", 200},
 		{"GET", "/missing", host, "", "", "", "", 404},
 		{"GET", "/", "attacker.test", "", "", "", "", 403},
 		{"GET", "/?secret=x", host, "", "", "", "", 403},
@@ -160,5 +161,31 @@ func TestDashboardNativeSession(t *testing.T) {
 	}
 	if err := serveDashboard(t.Context(), failingWriter{}, engine{}); err == nil {
 		t.Fatal("expected bootstrap output failure")
+	}
+}
+
+func TestDashboardPathRate(t *testing.T) {
+	const host = "127.0.0.1:12345"
+	const session = "test-session"
+	h := dashboardHandler(host, session, engine{})
+	send := func(body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPost, "http://"+host+"/api/probe", strings.NewReader(body))
+		r.Header.Set("Origin", "http://"+host)
+		r.Header.Set("X-NetExplain-Session", session)
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	if w := send(`["path-sample","169.254.169.254","127.0.0.1"]`); w.Code != http.StatusBadRequest {
+		t.Fatal(w.Code)
+	}
+	w := send(`["path-sample","127.0.0.1","127.0.0.2"]`)
+	var sample pathSnapshot
+	if err := json.Unmarshal(w.Body.Bytes(), &sample); w.Code != http.StatusOK || err != nil || sample.First != "127.0.0.1" {
+		t.Fatal(w.Code, err, w.Body.String())
+	}
+	if w := send(`["path-sample","127.0.0.1","127.0.0.2"]`); w.Code != http.StatusTooManyRequests {
+		t.Fatal(w.Code)
 	}
 }

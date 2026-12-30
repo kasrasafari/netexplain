@@ -5,30 +5,38 @@
 [![Go 1.26.12+](https://img.shields.io/badge/Go-1.26.12%2B-00ADD8)](go.mod)
 [![Windows x64](https://img.shields.io/badge/Windows-x64-0078D4)](#download)
 
-A lightweight, local-first Windows network troubleshooter. NetExplain pairs bounded measurements with evidence and suggested next steps, instead of treating every network failure as the same error.
+**Understand why your connection is unstable — not just how fast it is.** A portable Windows network troubleshooter for gaming, calls, intermittent disconnects and websites that will not open. No account, install, administrator access or paid backend.
+
+> This branch is the v1.1.0 development preview. The latest public release remains v1.0.0 until the new version is validated and approved.
 
 ## Download
 
 [**NetExplain for Windows x64**](https://github.com/kasrasafari/netexplain/releases/latest/download/NetExplain-Windows-x64.exe) · [SHA256SUMS](https://github.com/kasrasafari/netexplain/releases/latest/download/SHA256SUMS) · [Release notes](https://github.com/kasrasafari/netexplain/releases/latest)
 
-1. Download the executable and checksum manifest from the release.
+For the development preview, download `NetExplain-v1.1.0-Windows-x64` from a successful [Verify run on this branch](https://github.com/kasrasafari/netexplain/actions?query=branch%3Adevelopment-v4). The public v1.0.0 download below does not include preview features.
+
+1. Download the executable and checksum manifest from the release or verified preview artifact.
 2. Verify the SHA256 using the [PowerShell instructions](docs/usage.md#verify-and-open).
 3. Open the executable; the dashboard runs in your existing browser over loopback. Keep the console open and use Ctrl+C to stop.
 
 No installation, administrator access, account, Go or Python is required. The executable is unsigned. Use the private dashboard link if automatic browser launch fails.
 
-## Features
+## What you can do
 
 | Tool | What it measures |
 | --- | --- |
+| Connection health | One-click IPv4 ICMP and repeated DNS/TCP/TLS/HTTP checks with evidence and next steps |
+| Live stability monitor | Compare the selected private next hop and two IPv4 targets, live RTT, P95, variation and time-stamped response gaps |
+| Gaming and calls | ICMP stability of chosen IPv4 targets; useful alongside in-game statistics |
 | Website diagnosis | Compare a failing site with a control; DNS, IPv4/IPv6, TCP, TLS and HTTP evidence |
-| DNS comparison | System resolver versus a user-selected resolver |
-| Connection stability | TCP connection timings, variation, failures, finite monitoring |
+| DNS comparison | System DNS, Cloudflare, Google and Quad9, or a custom authorized resolver |
+| TCP connection diagnostics | Connection establishment timings, variation and failures |
 | UDP echo | Round-trip responses from an authorized echo server |
 | VPN comparison | Compare two user-labeled connection states without changing network settings |
 | Download-load comparison | Latency during a bounded, explicitly authorized download |
+| Redacted support report | Download observations and timestamps without target addresses, domains, URLs or certificate names |
 
-UDP nonresponses are not raw packet loss or game RTT. Download tests are capped at 16 MiB and 12 seconds and cannot establish link saturation or upload bufferbloat. No telemetry or automatically saved history. Use only destinations you are authorized to measure.
+IPv4 ICMP monitoring uses the Windows IP Helper API, not a TCP latency proxy. Missing echo replies are not necessarily packet loss or an ISP fault. Monitoring runs only while explicitly started with the dashboard open and stops after 1, 5 or 15 minutes. UDP echo requires a compatible service. Download tests are capped at 16 MiB and 12 seconds and cannot establish link saturation or upload bufferbloat. No telemetry or automatically saved history. Use only destinations you are authorized to measure.
 
 ## Build from source
 
@@ -65,6 +73,6 @@ scripts/                 Build and security checks
 - [Security](SECURITY.md) · [Threat model](docs/threat-model.md) · [Benchmarks](docs/benchmarks.md)
 - [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
-Windows x64 is the supported release target. The published v1.0.0 artifact passed native hosted Windows tests, including its dashboard API. Physical Windows 10/11 Explorer/browser-launch testing and real-world diagnostic accuracy remain unverified.
+Windows x64 is the supported release target. The published v1.0.0 artifact passed native hosted Windows tests, including its dashboard API. The v1.1.0 preview adds native loopback ICMP and hosted headless browser verification. Physical Windows Explorer double-click and diagnostic accuracy under real ISP/VPN/game incidents require separate validation.
 
 Created by **Kasra Sharj Safari**. [MIT License](LICENSE).

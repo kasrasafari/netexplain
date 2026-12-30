@@ -18,6 +18,14 @@ The resolver may observe the hostname. The service receives the requested path a
 
 Reports can disclose hostnames, addresses, timing and certificate identities. Sanitize output before sharing. Certificate strings are bounded and converted to printable ASCII. Successful TLS proves neither site safety nor the absence of every certificate problem.
 
+## Windows ICMP and opt-in monitoring
+
+The Windows IP Helper library is loaded from the system directory returned by Windows, not the current directory or user environment. Native calls use fixed-size buffers, bounded one-second ICMP echo timeouts and closed handles. The route query is read-only. The only automatically selected next hop is a validated private or carrier-grade address shared by both selected routes; the gateway address and interface index are not included in the exported observation. No raw socket, driver, privileged network setting changes or LAN enumeration is used. The existing destination policy also applies to the two IPv4 literals.
+
+The dashboard permits only one active diagnostic and enforces a three-second cooldown after each path/health result. A monitor waits at least five seconds after each completed round and caps sessions at 15 minutes and 180 rounds. A lost session, user cancellation or closed page stops UI scheduling; one outstanding native call may complete within its timeout. Direct public DNS comparison sends the authorized domain to the listed resolvers. Never use a confidential domain.
+
+The redacted support report is constructed from selected status codes, time measurements and timestamps, not raw reports. It omits target identifiers, certificate details and free-form evidence. It is not anonymous: timestamps and network behavior themselves may be sensitive. Full JSON is a separate, explicitly confirmed download.
+
 ## Trust boundaries
 
 Routing, transparent proxies, OS resolver configuration, trust stores and provider-specific metadata endpoints are outside NetExplain's control. Use separate network controls for enforced isolation. See the [threat model](threat-model.md).

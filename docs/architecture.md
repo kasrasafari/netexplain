@@ -2,7 +2,15 @@
 
 `main.go` is the small executable entry point. The application in `internal/netexplain/` builds one process that checks one target at a time. `app.go` handles arguments, interrupts and output delivery. `target.go` parses the target and enforces address policy. `probe.go` owns connections and timing. `report.go` interprets the evidence and renders text.
 
-Windows interactive launches without arguments open the loopback graphical dashboard; `menu` explicitly opens `menu.go`. The dashboard embeds assets, requires an exact Host and Origin plus a session credential for diagnostic requests, accepts one active diagnostic at a time, and retains history only in browser session memory. It reuses the parser, engine and report functions for each independently bounded target, with no background probes or retained history. Focused views filter presentation rather than altering the probe sequence. Explicit JSON export creates a new file only after consent.
+Windows interactive launches without arguments open the loopback graphical dashboard; `menu` explicitly opens `menu.go`. The dashboard embeds assets, requires an exact Host and Origin plus a session credential for diagnostic requests, accepts one active diagnostic at a time, and retains history only in browser session memory. It reuses the parser, engine and report functions for each independently bounded target, with no automatic probes or persisted history. Focused views filter presentation rather than altering the probe sequence. Explicit full JSON export requires consent; the separately generated redacted text report uses an allowlist of measurement fields.
+
+## Windows stability monitoring
+
+`paths_windows.go` obtains the best IPv4 route for each user-selected target and samples the shared private next hop when one exists. It uses synchronous native ICMP calls with one-second maximum timeouts and retains only a timestamp, response status and native RTT when a matching reply succeeds. An ICMP timeout or unreachable response is distinct from an unavailable operation. IPv6 and ICMP on non-Windows platforms are not implemented. `paths.go` classifies only observed combinations, and never assigns causal probabilities.
+
+The browser schedules one authorized path observation at a time, then waits five seconds. It keeps at most 180 observations, with a one-, five- or fifteen-minute session budget. The browser's scheduling may be delayed; completed sample timestamps are preserved. The server independently applies cooldown, single-request admission and destination policy. Statistics use successful echo replies, and absent observations are not zero-valued latency samples. Delay variation excludes adjacent observations more than 12 seconds apart or in reversed wall-clock order. The dashboard hosts no remote service.
+
+`dns_rank.go` rotates four resolver operations across three rounds, measuring successful lookup durations separately from failures. Existing web diagnostics remain independently bounded.
 
 ## Diagnostic flow
 

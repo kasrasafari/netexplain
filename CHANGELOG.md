@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.1.0 (development preview)
+
+- Redesign the dashboard around common user problems; prefill disclosed reference targets and preserve opt-in consent.
+- Add Windows IPv4 ICMP RTT with shared private next-hop discovery via IP Helper, bounded and rate-limited.
+- Add live 1/5/15-minute dual-target monitoring, response gaps, median/P95/adjacent variation and timestamped redacted reports.
+- Compare four DNS resolvers in alternating rounds; retain custom DNS, website, VPN, TCP/UDP and bounded load tools.
+- Add front-end statistics/redaction tests, native ICMP loopback and exact-artifact browser smoke testing. No new runtime libraries, accounts or remote backend.
+- Limitations: ICMP filtering and sequential sampling cannot establish packet loss, game RTT or an ISP fault. Physical Explorer launch and field accuracy remain unverified.
+
 ## v1.0.0
 
 - Add a local graphical dashboard with browser launch and session-only history.

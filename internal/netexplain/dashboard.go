@@ -16,11 +16,12 @@ import (
 	"time"
 )
 
-//go:embed dashboard/index.html dashboard/style.css dashboard/app.js
+//go:embed dashboard/index.html dashboard/style.css dashboard/logic.js dashboard/app.js
 var dashboardAssets embed.FS
 
 func dashboardHandler(host, session string, e engine) http.Handler {
 	busy := make(chan struct{}, 1)
+	var lastPathSample time.Time // Accessed only while holding busy.
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Cache-Control", "no-store")
@@ -54,10 +55,18 @@ func dashboardHandler(host, session string, e engine) http.Handler {
 				http.Error(w, "Invalid diagnostic request", http.StatusBadRequest)
 				return
 			}
+			pathProbe := args[0] == "path-sample" || args[0] == "health"
+			if pathProbe && time.Since(lastPathSample) < 3*time.Second {
+				http.Error(w, "Wait before starting another path measurement", http.StatusTooManyRequests)
+				return
+			}
 			ctx, cancel := context.WithTimeout(r.Context(), 100*time.Second)
 			defer cancel()
 			var output, stderr bytes.Buffer
 			code, handled := runDiagnostic(ctx, args, &output, &stderr, e)
+			if pathProbe && handled && code != 2 {
+				lastPathSample = time.Now()
+			}
 			if !handled || code == 2 {
 				http.Error(w, "Invalid diagnostic or endpoint", http.StatusBadRequest)
 				return
@@ -82,6 +91,8 @@ func dashboardHandler(host, session string, e engine) http.Handler {
 			name, media = "index.html", "text/html; charset=utf-8"
 		case "/style.css":
 			name, media = "style.css", "text/css; charset=utf-8"
+		case "/logic.js":
+			name, media = "logic.js", "text/javascript; charset=utf-8"
 		case "/app.js":
 			name, media = "app.js", "text/javascript; charset=utf-8"
 		default:

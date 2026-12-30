@@ -1,6 +1,6 @@
 # NetExplain design — evidence before attribution
 
-Design and methodology record for the v1.0.0 release. Source and embedded dashboard are organized under `internal/netexplain/`. The v0.2.0 CLI contract remains available. This document distinguishes automated checks from remaining manual and research validation.
+Design and methodology record for the v1.0.0 release and v1.1.0 development preview. Source and embedded dashboard are organized under `internal/netexplain/`. The v0.2.0 CLI contract remains available. This document distinguishes automated checks from remaining manual and research validation.
 
 ## Prior work and product differentiation
 
@@ -15,6 +15,20 @@ Design and methodology record for the v1.0.0 release. Source and embedded dashbo
 
 The proposed differentiation is operational, not a claim of academic novelty: a support workflow that compares a failing service against a user-selected control, repeats both, reports evidence and limitations, and proposes the next discriminating measurement. Do not advertise superior accuracy until evaluated independently.
 
+## User needs and the v1.1.0 product direction
+
+This qualitative survey combines public community discussions, established products and research articles. It is not representative market sizing, a complete crawl of the web, or proof of novelty. Search engines returned substantive Reddit and Hacker News discussions; accessible X results were insufficient to substantiate an X-derived finding.
+
+| Observed need | Design decision |
+| --- | --- |
+| [Micro outages disrupting calls and games](https://www.reddit.com/r/HomeNetworking/comments/1np2h15) and [brief disconnections requiring ISP evidence](https://www.reddit.com/r/HomeNetworking/comments/1643vkq) | Use time-stamped live rounds, two reference targets and the shared private next hop, export an evidence report without target addresses by default. |
+| [Gateway ping still works while Internet traffic times out](https://www.reddit.com/r/HomeNetworking/comments/1kfoxau) | Report separate observations, never automatically blame the ISP. |
+| [Gaming jitter despite a good bufferbloat grade](https://www.reddit.com/r/cs2/comments/1qq1h5f/) and [Cloudflare's discussion of Internet quality](https://blog.cloudflare.com/how-does-cloudflares-speed-test-really-work/) | Measure native ICMP RTT and variation separately from load comparison; do not claim a game-specific RTT, raw loss or link saturation. |
+| [WinMTR](https://github.com/WinMTR/WinMTR-Official) and [PingPlotter](https://www.pingplotter.com/desktop/) emphasize path evidence and visual reports | Provide a guided local, portable workflow aimed at nontechnical users. Do not copy their interfaces or claim equivalent hop-by-hop tracing. |
+| [Blip discussion on latency vs loss](https://news.ycombinator.com/item?id=33445178) and [Netalyzr](https://www.icir.org/vern/papers/netalyzr.imc2010.pdf) | Separate measurement protocols and missing data, use complementary observations, expose limitations. |
+
+The initial high-value scope is Windows-only, portable, no paid backend, no external runtime dependencies, and opt-in bounded probes. Default controls are disclosed before running. Additions deliberately avoid automatic registry/DNS/router changes, an arbitrary score claiming overall Internet quality, and indiscriminate LAN scans. Later work should prioritize longer OS-native monitoring, route tracing with hop-rate-limit interpretation, upload/download loaded-latency measurement with controlled authorized infrastructure, IPv6 ICMP, independent labeled field validation, and a genuinely native window if its dependency and packaging costs are justified.
+
 ## Audit of the inherited code
 
 The existing parser rejects credentials/control characters, resolves once per HTTP probe, validates all returned addresses, pins numeric peers, prohibits redirects/proxy use, verifies TLS, limits HTTP headers and stage/total time, sanitizes displayed certificate identities, and does not persist reports without explicit menu consent. The existing code lacks multiple-target comparisons, sample distributions, DNS resolver comparisons, UDP trials, and historical comparison. A transport `PASS` is not proof of application success; the new evidence engine distinguishes HTTP responses from successful/redirect responses. The legacy HTTP/1.1 direct-probe limitations remain. The v1.0 release scope is Windows x64; the 90% coverage threshold and security gates remain.
@@ -25,6 +39,9 @@ The existing parser rejects credentials/control characters, resolves once per HT
 
 | Mode | Budget / methodology | Not claimed |
 | --- | --- | --- |
+| Health | One IPv4 path round plus two bounded website rounds | Overall Internet quality or causal attribution |
+| Live ICMP | 1/5/15-minute foreground session, at most 180 sequential rounds, 1s per echo, 5s pause, shared private hop if available | Game RTT, raw packet loss, hop-by-hop route or ISP fault |
+| Multi-resolver DNS | System, Cloudflare, Google, Quad9; three IPv4 lookup measurements per resolver, rotating order | Uncached performance, privacy/security rank |
 | Website | Two rounds, 45s overall, 2s per stage, existing bounded address policy | Browser behavior, ISP responsibility |
 | TCP stability / monitor | 10 / 30 operations, 2s deadline each, 1s pause between, one explicit numeric peer | ICMP RTT, game UDP latency, raw loss |
 | UDP echo | 10 operations, 24-byte random challenge, exact response required, 2s deadline | One-way loss, arbitrary game-server compatibility |

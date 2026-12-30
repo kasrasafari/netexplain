@@ -21,6 +21,25 @@ The menu includes full diagnostics, stage-focused DNS/TCP/TLS/HTTP views, IPv4-o
 Colors are enabled for supported terminals (Windows Terminal on Windows); other Windows consoles and `NO_COLOR` use plain text. With redirected input/output, the no-argument invocation prints help instead of waiting for input. All existing CLI commands and exit codes remain available.
 
 
+## Choose the problem (v1.1.0 preview)
+
+- **Connection health:** start with the prefilled websites, review the targets and authorize the check. It combines independent IPv4 ICMP and repeated direct HTTP(S) observations. A responding next hop with two remote nonresponses warrants further investigation, not automatic blame.
+- **Live stability monitor:** choose two different authorized IPv4 addresses and a 1/5/15-minute session. The monitor samples the shared private next hop (if Windows identifies one) and the two targets, then waits five seconds. Keep the page visible; background tab throttling and sleep can delay samples. Stop preserves completed rounds. No background service starts automatically.
+- **Gaming & calls:** measure the same ICMP observations before and during play. A game server can ignore ICMP, and default reference servers are not the game's actual endpoint. Compare with in-game network statistics.
+- **Compare DNS:** enter a non-sensitive public domain and authorize three IPv4 lookup measurements per resolver. The result is a short comparison of response success and latency, not a DNS security ranking. No system settings are changed.
+- **VPN comparison / latency under load:** collect two sequential windows on the same endpoint, manually changing the VPN or your own transfer between windows. Never treat the result as definitive causation or a saturation test.
+- **Save redacted report:** produces local text with timestamps, measurements and status codes, but without endpoint addresses, URLs, domains, certificates or raw messages. Review it before sending to support. Full JSON requires a separate confirmation and may contain private details.
+
+CLI equivalents:
+
+```powershell
+.\NetExplain-Windows-x64.exe health https://example.com https://www.google.com
+.\NetExplain-Windows-x64.exe path-sample 1.1.1.1 8.8.8.8
+.\NetExplain-Windows-x64.exe dns-rank example.com
+```
+
+The live monitor is a dashboard feature; the CLI path command executes only one bounded observation.
+
 ## Build from source
 
 Use a maintained [Go toolchain](https://go.dev/dl/) supporting Go 1.26.12 or newer. Open a terminal at the root of the source tree, where `go.mod` lives. These commands create a standalone executable for the current machine. No third-party Go modules, runtime service, account or administrator privileges are required.

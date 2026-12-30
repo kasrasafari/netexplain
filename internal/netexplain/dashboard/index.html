@@ -1,12 +1,67 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NetExplain | Network Diagnostics</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetExplain | Network Diagnostics</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/logic.js" defer></script>
+<script src="/app.js" defer></script>
 </head>
 <body>
-<aside><div class="brand"><span class="mark">N</span><div>NetExplain<small>Version 1.0</small></div></div><nav aria-label="Diagnostics"><button data-mode="diagnose" class="active">Website troubleshooting</button><button data-mode="dns-benchmark">DNS benchmark</button><button data-mode="latency">Latency &amp; stability</button><button data-mode="udp-echo">UDP echo</button><button data-mode="monitor">Connection monitor</button><button data-mode="vpn">VPN comparison</button><button data-mode="load">Manual load comparison</button><button data-mode="load-test">Automatic load test</button></nav><div class="local"><span></span> Local session<br><small>No telemetry · session-only history</small></div></aside>
-<main><header><div><h1 id="title">Website troubleshooting</h1><p id="description"></p></div><div class="badge">LOCAL ONLY</div></header>
-<section class="panel"><form id="probe"><label id="first-label" for="first">Affected website</label><input id="first" required maxlength="4096" autocomplete="off" spellcheck="false"><div id="second-field"><label id="second-label" for="second">Control website</label><input id="second" maxlength="4096" autocomplete="off" spellcheck="false"></div><p id="hint" class="muted"></p><label class="consent"><input type="checkbox" id="consent" required> I am authorized to probe the specified endpoints and understand which hosts receive traffic.</label><div class="actions"><button class="primary" id="start" type="submit">Run diagnostic</button><button id="cancel" type="button" disabled>Cancel</button><span id="status" role="status" aria-live="polite">Ready</span></div></form></section>
-<section id="output" hidden><div class="result-top"><h2>Results</h2><div class="actions result-actions"><button id="export" type="button">Download JSON</button><button id="clear" type="button">Clear</button></div></div><div id="summary" class="metrics"></div><section class="panel"><h3 id="conclusion-title">What the evidence shows</h3><p id="conclusion"></p><div id="details"></div><p id="limitation" class="muted"></p></section><details class="panel"><summary>Raw diagnostic evidence</summary><pre id="raw"></pre></details></section><section class="panel" id="history-panel" hidden><div class="result-top"><h2>Session history</h2><button id="erase" type="button">Clear history</button></div><div id="history"></div></section><p id="footnote" class="muted">This tool measures the selected endpoint and protocol, not the entire internet connection.</p></main>
-</body></html>
+<a class="skip" href="#workspace">Skip to diagnostics</a>
+<aside class="sidebar">
+  <div class="brand"><div class="mark" aria-hidden="true">N</div><div>NetExplain<small>Network diagnostics</small></div></div>
+  <nav aria-label="Diagnostics">
+    <p class="nav-label">GET STARTED</p>
+    <button data-mode="health" class="active">Connection health</button>
+    <button data-mode="watch">Live stability monitor</button>
+    <button data-mode="gaming">Gaming &amp; calls</button>
+    <p class="nav-label">TROUBLESHOOT</p>
+    <button data-mode="diagnose">Website not opening</button>
+    <button data-mode="dns-rank">Compare DNS</button>
+    <button data-mode="vpn">VPN comparison</button>
+    <button data-mode="load">Latency under load</button>
+    <details class="advanced"><summary>Advanced tools</summary>
+      <button data-mode="latency">TCP connect time</button>
+      <button data-mode="monitor">TCP sample window</button>
+      <button data-mode="udp-echo">UDP echo</button>
+      <button data-mode="dns-benchmark">Custom DNS resolver</button>
+      <button data-mode="load-test">Authorized download test</button>
+    </details>
+  </nav>
+  <div class="local"><span class="local-dot"></span><div>Local session<small>No accounts or telemetry</small></div></div>
+</aside>
+<main id="workspace">
+  <header class="topbar"><div><p class="eyebrow">NETWORK WORKSPACE</p><h1 id="title">Connection health</h1><p id="description"></p></div><div class="privacy"><span class="local-dot"></span> Private by design</div></header>
+  <section id="quick" class="quick-grid" aria-label="Common problems">
+    <button data-shortcut="watch"><strong>Internet keeps dropping</strong><small>Record time-stamped evidence</small><span aria-hidden="true">→</span></button>
+    <button data-shortcut="gaming"><strong>Games or calls lag</strong><small>Watch ping and response gaps</small><span aria-hidden="true">→</span></button>
+    <button data-shortcut="diagnose"><strong>A website won't open</strong><small>Find the failing network layer</small><span aria-hidden="true">→</span></button>
+    <button data-shortcut="dns-rank"><strong>DNS feels slow</strong><small>Compare available resolvers</small><span aria-hidden="true">→</span></button>
+  </section>
+  <section class="panel setup" aria-labelledby="setup-title">
+    <div class="section-heading"><h2 id="setup-title">Run a check</h2><span id="estimate" class="pill"></span></div>
+    <form id="probe">
+      <div class="fields">
+        <div><label id="first-label" for="first">Website A</label><input id="first" required maxlength="4096" autocomplete="off" spellcheck="false"></div>
+        <div id="second-field"><label id="second-label" for="second">Website B</label><input id="second" maxlength="4096" autocomplete="off" spellcheck="false"></div>
+        <div id="duration-field" hidden><label for="duration">Monitor duration</label><select id="duration"><option value="1">1 minute</option><option value="5" selected>5 minutes</option><option value="15">15 minutes</option></select></div>
+      </div>
+      <p id="hint" class="hint"></p>
+      <label class="consent"><input type="checkbox" id="consent" required><span>I authorize these probes and understand which destinations receive traffic.</span></label>
+      <div class="actions"><button class="primary" id="start" type="submit">Run diagnostic</button><button id="cancel" type="button" disabled>Stop</button><span id="status" role="status" aria-live="polite">Ready</span></div>
+    </form>
+  </section>
+  <section id="output" hidden aria-labelledby="results-title">
+    <div class="section-heading results-heading"><h2 id="results-title">Results</h2><div class="actions result-actions"><button id="share" type="button">Save redacted report</button><button id="export" type="button">Export full JSON</button><button id="clear" type="button">Clear</button></div></div>
+    <div id="summary" class="metrics"></div>
+    <section class="panel finding"><div class="section-heading"><h3>What the evidence shows</h3></div><p id="conclusion"></p><p id="limitation" class="hint"></p><div id="details"></div></section>
+    <section class="panel" id="chart-panel" hidden><div class="section-heading"><h3>Live ICMP round-trip time</h3><span class="pill">ms · missing replies are gaps</span></div><div class="legend"><span><i class="c-gateway"></i> Next hop</span><span><i class="c-a"></i> Target A</span><span><i class="c-b"></i> Target B</span></div><canvas id="chart" width="1000" height="270" role="img" aria-label="Observed latency over time; the latest observations are listed below."></canvas><div id="recent" class="recent"></div></section>
+    <details class="panel raw"><summary>Raw diagnostic evidence (may contain private network details)</summary><pre id="raw"></pre></details>
+  </section>
+  <section class="panel" id="history-panel" hidden><div class="section-heading"><h2>Session history</h2><button id="erase" type="button">Clear history</button></div><div id="history"></div></section>
+  <footer>NetExplain works locally. Results are observations of selected destinations and protocols, not a guarantee of internet quality.</footer>
+</main>
+</body>
+</html>

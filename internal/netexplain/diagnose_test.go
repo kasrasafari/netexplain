@@ -233,7 +233,7 @@ func TestDNSComparison(t *testing.T) {
 }
 
 func TestDiagnosticCLI(t *testing.T) {
-	for _, args := range [][]string{{"diagnose"}, {"diagnose", "A.test", "a.test."}, {"diagnose", "x", "https://bad@x"}, {"latency"}, {"monitor", "invalid"}, {"udp-echo", "invalid"}, {"dns-benchmark"}, {"dns-benchmark", "example.test", "127.0.0.1:54"}} {
+	for _, args := range [][]string{{"health"}, {"health", "A.test", "a.test."}, {"path-sample"}, {"path-sample", "1.1.1.1", "1.1.1.1"}, {"path-sample", "::1", "1.1.1.1"}, {"dns-rank"}, {"dns-rank", "invalid"}, {"diagnose"}, {"diagnose", "A.test", "a.test."}, {"diagnose", "x", "https://bad@x"}, {"latency"}, {"monitor", "invalid"}, {"udp-echo", "invalid"}, {"dns-benchmark"}, {"dns-benchmark", "example.test", "127.0.0.1:54"}} {
 		if code, handled := runDiagnostic(t.Context(), args, io.Discard, io.Discard, engine{}); code != 2 || !handled {
 			t.Fatal(args, code, handled)
 		}
@@ -243,7 +243,7 @@ func TestDiagnosticCLI(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	for _, args := range [][]string{{"latency", "127.0.0.1:80"}, {"monitor", "127.0.0.1:80"}, {"udp-echo", "127.0.0.1:7"}, {"dns-benchmark", "example.test", "127.0.0.1:53"}, {"diagnose", "subject.test", "control.test"}} {
+	for _, args := range [][]string{{"health", "subject.test", "control.test"}, {"path-sample", "127.0.0.1", "127.0.0.2"}, {"dns-rank", "example.test"}, {"latency", "127.0.0.1:80"}, {"monitor", "127.0.0.1:80"}, {"udp-echo", "127.0.0.1:7"}, {"dns-benchmark", "example.test", "127.0.0.1:53"}, {"diagnose", "subject.test", "control.test"}} {
 		var out bytes.Buffer
 		if code, handled := runDiagnostic(ctx, args, &out, io.Discard, engine{}); code != 5 || !handled || !json.Valid(out.Bytes()) {
 			t.Fatal(args, code, handled, out.String())

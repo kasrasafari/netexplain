@@ -7,12 +7,16 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/netip"
 	"strings"
 	"time"
 )
 
 const diagnosticsUsage = `Additional diagnostics (JSON output; authorized endpoints only):
   netexplain dashboard
+  netexplain health SUBJECT CONTROL
+  netexplain path-sample IPV4_A IPV4_B
+  netexplain dns-rank DOMAIN
   netexplain diagnose SUBJECT CONTROL
   netexplain latency IP:PORT
   netexplain monitor IP:PORT
@@ -20,6 +24,8 @@ const diagnosticsUsage = `Additional diagnostics (JSON output; authorized endpoi
   netexplain dns-benchmark DOMAIN RESOLVER_IP:53
   netexplain load-test IP:PORT HTTPS_DOWNLOAD_URL
 
+Health also samples IPv4 ICMP to 1.1.1.1, 8.8.8.8 and the selected shared private next hop (Windows).
+DNS rank queries system DNS, Cloudflare, Google and Quad9.
 TCP latency is connect-and-close time, not ICMP RTT or packet loss.
 UDP echo requires an authorized echo service; missing echoes are round-trip nonresponses.
 DNS benchmark shares the supplied domain with the explicitly selected resolver.
@@ -104,7 +110,7 @@ func runDiagnostic(ctx context.Context, args []string, out, stderr io.Writer, e 
 		return 2, true
 	}
 	switch args[0] {
-	case "diagnose":
+	case "diagnose", "health":
 		if len(args) != 3 {
 			return bad("Two distinct authorized targets are required.")
 		}
@@ -113,7 +119,31 @@ func runDiagnostic(ctx context.Context, args []string, out, stderr io.Writer, e 
 		if errA != nil || errB != nil || strings.EqualFold(strings.TrimSuffix(a.url.Hostname(), "."), strings.TrimSuffix(b.url.Hostname(), ".")) {
 			return bad("Invalid or identical targets.")
 		}
-		result = diagnose(ctx, e, a, b)
+		if args[0] == "health" {
+			paths := samplePaths(ctx, netip.MustParseAddr("1.1.1.1"), netip.MustParseAddr("8.8.8.8"), bestHop, nativePing)
+			result = healthResult{paths, diagnose(ctx, e, a, b)}
+		} else {
+			result = diagnose(ctx, e, a, b)
+		}
+	case "path-sample":
+		if len(args) != 3 {
+			return bad("Two distinct authorized numeric IPv4 addresses are required.")
+		}
+		a, errA := pingAddress(args[1])
+		b, errB := pingAddress(args[2])
+		if errA != nil || errB != nil || a == b {
+			return bad("Invalid or identical IPv4 addresses.")
+		}
+		result = samplePaths(ctx, a, b, bestHop, nativePing)
+	case "dns-rank":
+		if len(args) != 2 {
+			return bad("One authorized domain is required.")
+		}
+		name, err := publicDNSName(args[1])
+		if err != nil {
+			return bad("Invalid or local domain; enter a public non-sensitive name.")
+		}
+		result = publicDNSRanking(ctx, e, name)
 	case "latency", "monitor", "udp-echo":
 		if len(args) != 2 {
 			return bad("One authorized numeric endpoint is required.")

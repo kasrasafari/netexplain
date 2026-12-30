@@ -30,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           unformatted=$(gofmt -l ./*.go ./internal/netexplain/*.go)
-          if [[ -n "$unformatted" ]]; then echo "$unformatted"; exit 1; fi
+          if [[ -n "$unformatted" ]]; then gofmt -d ./*.go ./internal/netexplain/*.go; exit 1; fi
           go mod verify
           go mod tidy -diff
           go vet ./...
@@ -50,9 +50,11 @@ jobs:
           set -euo pipefail
           mkdir -p .local/windows-smoke
           go build -mod=readonly -buildvcs=false -trimpath -ldflags='-s -w' -o .local/windows-smoke/NetExplain-Windows-x64.exe .
-          test "$(.local/windows-smoke/NetExplain-Windows-x64.exe --version | tr -d '\r')" = 'NetExplain 1.0.0'
+          test "$(.local/windows-smoke/NetExplain-Windows-x64.exe --version | tr -d '\r')" = 'NetExplain 1.1.0'
           .local/windows-smoke/NetExplain-Windows-x64.exe --help
           node --check internal/netexplain/dashboard/app.js
+          node --check internal/netexplain/dashboard/logic.js
+          node --test scripts/test-dashboard.cjs
 
   analysis:
     runs-on: ubuntu-latest
@@ -109,7 +111,7 @@ jobs:
 
   downloadable-preview:
     needs: [release-gate]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/development-v3' || github.ref == 'refs/heads/main') && needs.release-gate.result == 'success'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/development-v3' || github.ref == 'refs/heads/development-v4' || github.ref == 'refs/heads/main') && needs.release-gate.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -138,7 +140,7 @@ jobs:
       - name: Upload Windows portable preview
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: NetExplain-v1-Windows-x64
+          name: NetExplain-v1.1.0-Windows-x64
           path: |
             .local/release/NetExplain-Windows-x64.exe
             .local/release/SHA256SUMS
@@ -152,9 +154,12 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: NetExplain-v1-Windows-x64
+          name: NetExplain-v1.1.0-Windows-x64
           path: portable
       - name: Verify and exercise the exact portable artifact
         shell: pwsh
@@ -167,7 +172,7 @@ jobs:
           if ($manifest.Count -ne 1 -or $manifest[0] -notmatch '^([0-9a-f]{64})  NetExplain-Windows-x64\.exe$') { throw 'Invalid checksum manifest' }
           $expected = $Matches[1]
           if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne $expected) { throw 'Artifact checksum mismatch' }
-          if ((& $exe --version) -ne 'NetExplain 1.0.0' -or $LASTEXITCODE -ne 0) { throw 'Wrong version' }
+          if ((& $exe --version) -ne 'NetExplain 1.1.0' -or $LASTEXITCODE -ne 0) { throw 'Wrong version' }
           $stdout = Join-Path $env:RUNNER_TEMP 'netexplain-smoke-output.txt'
           $stderr = Join-Path $env:RUNNER_TEMP 'netexplain-smoke-error.txt'
           $p = $null
@@ -188,7 +193,7 @@ jobs:
             }
             if (-not $origin) { throw 'Dashboard did not start' }
             $stage = 'embedded assets'
-            foreach ($path in @('', 'style.css', 'app.js')) {
+            foreach ($path in @('', 'style.css', 'logic.js', 'app.js')) {
               $response = Invoke-WebRequest -Uri ($base + $path) -NoProxy -TimeoutSec 5
               if ($response.StatusCode -ne 200 -or $response.RawContentLength -le 0) { throw 'Missing dashboard asset' }
             }
@@ -200,6 +205,24 @@ jobs:
             $stage = 'authorized loopback diagnostic'
             $result = Invoke-RestMethod -Uri ($base + 'api/probe') -Method Post -Headers $headers -ContentType 'application/json' -Body $payload -NoProxy -TimeoutSec 45
             if ($result.summary.attempted -ne 10 -or $result.summary.succeeded -ne 10) { throw 'Loopback diagnostic failed' }
+            $stage = 'native Windows ICMP through dashboard'
+            $pathPayload = ConvertTo-Json -Compress -InputObject @('path-sample', '127.0.0.1', '127.0.0.2')
+            $echo = Invoke-RestMethod -Uri ($base + 'api/probe') -Method Post -Headers $headers -ContentType 'application/json' -Body $pathPayload -NoProxy -TimeoutSec 10
+            if ($echo.a.status -ne 'REPLY' -or $null -eq $echo.a.rtt_ms -or $echo.a.rtt_ms -lt 0) { throw 'Native ICMP loopback failed' }
+            $limited = Invoke-WebRequest -Uri ($base + 'api/probe') -Method Post -Headers $headers -ContentType 'application/json' -Body $pathPayload -NoProxy -TimeoutSec 5 -SkipHttpErrorCheck
+            if ($limited.StatusCode -ne 429) { throw 'Path rate limit failed' }
+            $stage = 'actual browser dashboard interaction'
+            Start-Sleep -Seconds 3
+            $browser = @(
+              (Join-Path $env:ProgramFiles 'Google/Chrome/Application/chrome.exe'),
+              (Join-Path ${env:ProgramFiles(x86)} 'Microsoft/Edge/Application/msedge.exe')
+            ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+            if (-not $browser) { throw 'No existing Chrome or Edge on Windows runner' }
+            $env:NETEXPLAIN_BROWSER = $browser
+            $env:NETEXPLAIN_TEST_ORIGIN = $origin
+            $env:NETEXPLAIN_TEST_SESSION = $session
+            node scripts/browser-smoke.cjs
+            if ($LASTEXITCODE -ne 0) { throw 'Browser smoke failed' }
             Write-Host "Verified Windows artifact SHA256: $expected"
             Write-Host 'PASS: portable executable, dashboard assets, session authorization and end-to-end loopback diagnosis'
           } catch {
@@ -207,5 +230,6 @@ jobs:
           } finally {
             if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
             if ($p) { $p.WaitForExit(5000) | Out-Null; $p.Dispose() }
+            Remove-Item Env:NETEXPLAIN_TEST_SESSION,Env:NETEXPLAIN_TEST_ORIGIN,Env:NETEXPLAIN_BROWSER -ErrorAction SilentlyContinue
             Remove-Item -LiteralPath $stdout, $stderr -Force -ErrorAction SilentlyContinue
           }
