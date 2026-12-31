@@ -17,6 +17,7 @@ namespace NetExplain.Desktop
         private readonly SemaphoreSlim gate = new SemaphoreSlim(1, 1);
         private readonly Process process;
         private readonly FileStream verifiedFile;
+        private readonly StreamWriter input;
         private int disposed;
 
         internal Engine()
@@ -53,9 +54,17 @@ namespace NetExplain.Desktop
                 // Drain stderr without storing or displaying sensitive information.
                 process.ErrorDataReceived += delegate { };
                 process.BeginErrorReadLine();
-                process.StandardInput.AutoFlush = true;
+                input = new StreamWriter(process.StandardInput.BaseStream, new UTF8Encoding(false)) { AutoFlush = true };
             }
-            catch { verifiedFile.Dispose(); throw; }
+            catch
+            {
+                if (process != null)
+                {
+                    try { if (!process.HasExited) { process.Kill(); process.WaitForExit(3000); } } catch (Exception) { }
+                    process.Dispose();
+                }
+                verifiedFile.Dispose(); throw;
+            }
         }
 
         internal static JavaScriptSerializer Json()
@@ -78,7 +87,7 @@ namespace NetExplain.Desktop
             {
                 if (Volatile.Read(ref disposed) != 0 || process.HasExited)
                     throw new InvalidOperationException("Engine is not running.");
-                await process.StandardInput.WriteLineAsync(line);
+                await input.WriteLineAsync(line);
                 Task<string> response = process.StandardOutput.ReadLineAsync();
                 if (await Task.WhenAny(response, Task.Delay(TimeSpan.FromSeconds(110))) != response)
                 {
@@ -107,7 +116,7 @@ namespace NetExplain.Desktop
         public void Dispose()
         {
             if (Interlocked.Exchange(ref disposed, 1) != 0) return;
-            try { process.StandardInput.Close(); } catch (Exception) { }
+            try { if (input != null) input.Dispose(); } catch (Exception) { }
             try { if (!process.HasExited) { process.Kill(); process.WaitForExit(3000); } } catch (Exception) { }
             process.Dispose();
             verifiedFile.Dispose();

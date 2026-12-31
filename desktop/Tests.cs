@@ -27,6 +27,10 @@ namespace NetExplain.Desktop
             Check(drift.Contains("1 changed") && !drift.Contains("192.168") && !drift.Contains("private-adapter"), "configuration drift");
             Check(Evidence.Drift(a,a) == "", "no drift");
             Check(Evidence.Trial(new List<Dictionary<string,object>>()).Count == 1, "incomplete trial");
+            var round = new Dictionary<string,object> { { "at", "2026-12-31T12:00:00Z" }, { "finding", "CONTROL_FAILURE" }, { "tcp_a", new Dictionary<string,object> { { "status", "PASS" }, { "duration_ms", 21 }, { "target", "198.51.100.1" } } } };
+            var recording = new Dictionary<string,object> { { "rounds", new[] { round } }, { "marks", new[] { "2026-12-31T12:00:00Z" } }, { "target", "secret.invalid" } };
+            string summary = String.Join("\n", Evidence.Summary(recording));
+            Check(summary.Contains("Completed observations: 1") && summary.Contains("21.0 ms") && summary.Contains("User marked") && !summary.Contains("198.51.100.1") && !summary.Contains("secret.invalid"), "recorder evidence timeline and redaction");
             Console.WriteLine("PASS: native desktop comparison, abstention, redaction and local configuration drift");
             return 0;
         }

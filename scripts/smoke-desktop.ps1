@@ -54,6 +54,11 @@ function Authorize {
     $toggle = $c.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
     if ($toggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) { $toggle.Toggle() }
 }
+function Result-Text([string]$name) {
+    $items = $window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Text))
+    foreach ($item in $items) { if ($item.Current.Name -like $name) { return $true } }
+    return $false
+}
 function Status { $x = Find 'Status'; if ($x) { $x.Current.Name } else { '' } }
 try {
     $p = Start-Process -FilePath (Join-Path $dir 'NetExplain.exe') -PassThru
@@ -65,7 +70,8 @@ try {
     Authorize
     Click 'Run'
     Wait-Until { (Status) -eq 'Finished' } 60 | Out-Null
-    Write-Host 'PASS: native WPF window and TCP diagnostic'
+    Wait-Until { Result-Text '*summary*succeeded: 10*' } 20 | Out-Null
+    Write-Host 'PASS: native WPF window and 10 successful TCP measurements'
     Click 'Mode_recorder'
     Target 'TargetA' "127.0.0.1:$port"
     Target 'TargetB' "127.0.0.2:$port"
@@ -76,7 +82,9 @@ try {
     Start-Sleep -Seconds 4
     Click 'Stop'
     Wait-Until { (Status) -like 'Stopped*' } 30 | Out-Null
-    Write-Host 'PASS: native recorder start, mark and stop'
+    Wait-Until { Result-Text 'User marked *' } 20 | Out-Null
+    Wait-Until { Result-Text 'Completed observations: *' } 20 | Out-Null
+    Write-Host 'PASS: native recorder start, mark and stop with recorded marker'
     Start-Sleep -Seconds 4
     Click 'Mode_proof'
     Target 'TargetA' "127.0.0.1:$port"
@@ -87,7 +95,8 @@ try {
         if ($i -lt 3) { Wait-Until { (Status) -like 'Wait 3 seconds*' } 110 | Out-Null; Start-Sleep -Seconds 4 }
         else { Wait-Until { (Status) -eq 'Finished' } 110 | Out-Null }
     }
-    Write-Host 'PASS: native reversible three-window experiment'
+    Wait-Until { Result-Text '*TCP A*Restored*' } 20 | Out-Null
+    Write-Host 'PASS: native reversible three-window experiment with measured results'
     $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($p.Id)" | Where-Object Name -eq 'NetExplain.Engine.exe')
     if ($children.Count -ne 1) { throw 'Expected one native worker' }
     $listeners = @(Get-NetTCPConnection -OwningProcess $children[0].ProcessId -State Listen -ErrorAction SilentlyContinue)

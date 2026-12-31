@@ -100,15 +100,16 @@ namespace NetExplain.Desktop
                 previous = end;
             }
             if (windows.Count != 3) return new List<string> { "Complete all three matching phases." };
-            bool up = false, down = false;
+            bool up = false, down = false, adequate = false;
             for (int i = 0; i < Keys.Length; i++)
             {
                 var stats = windows.Select(w => Measure(Rows(Get(w, "rounds")), Keys[i])).ToArray();
                 string v = Compare(stats[0], stats[1], stats[2]);
+                adequate |= v != "INSUFFICIENT" && v != "UNSTABLE_BASELINE";
                 up |= v.StartsWith("IMPROVED", StringComparison.Ordinal); down |= v.StartsWith("WORSE", StringComparison.Ordinal);
                 result.Add(Labels[i] + " · " + v.Replace('_', ' ') + "\nA " + stats[0].Text + "\nB " + stats[1].Text + "\nRestored " + stats[2].Text);
             }
-            result.Insert(0, up && down ? "Trade-off: some metrics improved, others worsened." : up ? "Observed improvement in at least one metric." : down ? "Observed degradation in at least one metric." : "No clear reversible change established.");
+            result.Insert(0, up && down ? "Trade-off: some metrics improved, others worsened." : up ? "Observed improvement in at least one metric." : down ? "Observed degradation in at least one metric." : adequate ? "No clear reversible change established." : "Insufficient or unstable evidence; no comparison conclusion.");
             result.Add("Sequential, user-labeled comparison. Not causal proof; DNS may cache.");
             return result;
         }
@@ -145,6 +146,8 @@ namespace NetExplain.Desktop
                     lines.Add("User marked " + Time(m) + " · " + finding);
                 }
                 lines.Add("Reference observations only; no proof of ISP fault or exact outage duration.");
+                foreach (var row in rounds.Take(1200))
+                    lines.Add(Time(Get(row, "at")) + " · " + Code(Get(row, "finding")) + " · " + String.Join(" / ", Keys.Select((key,i) => Labels[i] + " " + Code(Get(Map(Get(row,key)), "status")) + " " + Ms(Number(Get(Map(Get(row,key)), key.StartsWith("echo_", StringComparison.Ordinal) ? "rtt_ms" : "duration_ms"))))));
                 return lines;
             }
             var paths = Rows(Get(d, "snapshots"));

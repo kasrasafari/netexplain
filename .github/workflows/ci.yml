@@ -112,7 +112,10 @@ jobs:
     needs: [release-gate]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/native-desktop-v2' || github.ref == 'refs/heads/main') && needs.release-gate.result == 'success'
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -124,9 +127,38 @@ jobs:
       - name: Install pinned vulnerability scanner
         shell: bash
         run: cd "$RUNNER_TEMP" && go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+      - name: Initialize C# security analysis
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+        with:
+          languages: csharp
+          build-mode: manual
+          queries: security-extended
       - name: Build native desktop, engine and run desktop unit tests
         shell: pwsh
         run: ./scripts/build-desktop.ps1
+      - name: Analyze native C# code
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+        with:
+          output: ${{ runner.temp }}/netexplain-sarif
+          upload: never
+      - name: Require clean C# security analysis
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $reports = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'netexplain-sarif') -Filter '*.sarif' -File -Recurse)
+          if ($reports.Count -eq 0) { throw 'No CodeQL SARIF report' }
+          $runCount = 0
+          $findings = 0
+          foreach ($report in $reports) {
+            $sarif = Get-Content -Raw -LiteralPath $report.FullName | ConvertFrom-Json
+            foreach ($run in $sarif.runs) {
+              if ($run.tool.driver.name -notlike '*CodeQL*' -or @($run.tool.driver.rules).Count -eq 0) { throw 'Invalid CodeQL report' }
+              $runCount++
+              foreach ($finding in $run.results) { if ($null -ne $finding) { Write-Host "$($finding.ruleId): $($finding.message.text)"; $findings++ } }
+            }
+          }
+          if ($runCount -eq 0 -or $findings -ne 0) { throw "C# security analysis findings: $findings" }
+          Write-Host 'PASS: C# CodeQL security-extended analysis'
       - name: Fresh official source and exact engine vulnerability scan
         shell: bash
         env:
@@ -174,5 +206,5 @@ jobs:
           name: NetExplain-v2.0.0-Windows-x64
           path: portable
       - name: Verify and exercise exact native desktop artifact
-        shell: pwsh
+        shell: powershell
         run: ./scripts/smoke-desktop.ps1 -Artifact portable

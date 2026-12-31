@@ -168,13 +168,14 @@ namespace NetExplain.Desktop
             var factory = new FrameworkElementFactory(typeof(Border)); factory.SetValue(Border.CornerRadiusProperty, new CornerRadius(7));
             factory.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
             factory.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding("BorderBrush") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
-            factory.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+            factory.SetBinding(Border.BorderThicknessProperty, new System.Windows.Data.Binding("BorderThickness") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
             var presenter = new FrameworkElementFactory(typeof(ContentPresenter)); presenter.SetBinding(FrameworkElement.MarginProperty, new System.Windows.Data.Binding("Padding") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
             presenter.SetBinding(FrameworkElement.HorizontalAlignmentProperty, new System.Windows.Data.Binding("HorizontalContentAlignment") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
             factory.AppendChild(presenter);
             var template = new ControlTemplate(typeof(Button)) { VisualTree = factory };
             var disabled = new Trigger { Property = IsEnabledProperty, Value = false }; disabled.Setters.Add(new Setter(OpacityProperty, .45)); template.Triggers.Add(disabled);
             var hover = new Trigger { Property = IsMouseOverProperty, Value = true }; hover.Setters.Add(new Setter(BorderBrushProperty, Blue)); template.Triggers.Add(hover);
+            var focused = new Trigger { Property = IsKeyboardFocusedProperty, Value = true }; focused.Setters.Add(new Setter(BorderBrushProperty, Blue)); focused.Setters.Add(new Setter(BorderThicknessProperty, new Thickness(2))); template.Triggers.Add(focused);
             b.Template = template; AutomationProperties.SetAutomationId(b, id); return b;
         }
         private static Border Card(UIElement child)
@@ -231,7 +232,11 @@ namespace NetExplain.Desktop
             try
             {
                 string key = mode.Key;
-                if (key != "inventory") TrackConfiguration();
+                if (key != "inventory")
+                {
+                    if (baseline == null && (key != "proof" || windows.Count == 0 || windows.Count == 3)) { driftEvents.Clear(); lastConfig = null; }
+                    TrackConfiguration();
+                }
                 if (key == "recorder" || key == "proof")
                 {
                     if (windows.Count == 3) windows.Clear();
@@ -250,9 +255,12 @@ namespace NetExplain.Desktop
                 else if (key == "watch" || key == "gaming") { await Watch(active.Token); Remember(); status.Text = stopRequested ? "Stopped" : "Finished"; }
                 else if (key == "inventory")
                 {
-                    var config = Evidence.Configuration(); string change = lastConfig == null ? "" : Evidence.Drift(lastConfig, config); lastConfig = config;
+                    bool firstSnapshot = lastConfig == null;
+                    var config = Evidence.Configuration(); string change = firstSnapshot ? "" : Evidence.Drift(lastConfig, config); lastConfig = config;
+                    driftEvents.Clear();
+                    if (change.Length > 0) driftEvents.Add(new Dictionary<string, object> { { "timestamp", DateTimeOffset.UtcNow.ToString("o") }, { "summary", change } });
                     Render(new Dictionary<string, object> { { "count", config.Count }, { "status", "PASS" } });
-                    results.Children.Add(Text("Local adapters observed: " + config.Count + ". " + (change.Length > 0 ? change : "No comparison is established yet."), 14, White));
+                    results.Children.Add(Text("Local adapters observed: " + config.Count + ". " + (firstSnapshot ? "Baseline captured. Repeat after changing a network connection." : change.Length > 0 ? change : "No sampled configuration change."), 14, White));
                     Remember(); status.Text = "Finished";
                 }
                 else if (key == "vpn" || key == "load")
@@ -326,13 +334,14 @@ namespace NetExplain.Desktop
         }
         private void Render(Dictionary<string, object> data)
         {
+            if (active != null) data["config_drift"] = driftEvents.ToArray();
             latest = data; results.Children.Clear();
             var diagnostic = Evidence.Map(Evidence.Get(data,"diagnosis"));
             if (diagnostic.Count == 0) diagnostic = Evidence.Map(Evidence.Get(Evidence.Map(Evidence.Get(data,"web")),"diagnosis"));
             string next = Evidence.Str(diagnostic,"next_step");
             if (next.Length > 0) results.Children.Add(Text("Suggested next step · " + next, 16, Accent, true));
             foreach (string row in Evidence.Summary(data).Take(100)) results.Children.Add(Text(row.Replace('_', ' '), 14, White));
-            foreach (var drift in driftEvents.Take(12)) results.Children.Add(Text(Evidence.Str(drift, "timestamp") + " · " + Evidence.Str(drift, "summary"), 13, Amber));
+            foreach (var drift in Evidence.Rows(Evidence.Get(data, "config_drift")).Take(12)) results.Children.Add(Text(Evidence.Str(drift, "timestamp") + " · " + Evidence.Str(drift, "summary"), 13, Amber));
             raw.Text = active == null ? Engine.Json().Serialize(data) : "Full technical data is available after measurement.";
             DrawChart(data);
         }
@@ -356,7 +365,7 @@ namespace NetExplain.Desktop
                     var stage = Evidence.Map(Evidence.Get(rows[i], keys[j])); double? n = Evidence.Number(Evidence.Get(stage, metric));
                     if (!n.HasValue || Evidence.Str(stage, "status") != (recorder ? "PASS" : "REPLY")) { previous = null; continue; }
                     var p = new Point(12 + i * (chart.ActualWidth - 24) / Math.Max(1, rows.Count - 1), 150 - 118 * n.Value / max);
-                    if (previous.HasValue) chart.Children.Add(new Line { X1 = previous.Value.X, Y1 = previous.Value.Y, X2 = p.X, Y2 = p.Y, Stroke = colors[j], StrokeThickness = 2 });
+                    if (previous.HasValue) chart.Children.Add(new System.Windows.Shapes.Line { X1 = previous.Value.X, Y1 = previous.Value.Y, X2 = p.X, Y2 = p.Y, Stroke = colors[j], StrokeThickness = 2 });
                     else { var dot = new Ellipse { Width = 4, Height = 4, Fill = colors[j] }; Canvas.SetLeft(dot,p.X-2); Canvas.SetTop(dot,p.Y-2); chart.Children.Add(dot); }
                     previous = p;
                 }
@@ -382,7 +391,7 @@ namespace NetExplain.Desktop
             if (dialog.ShowDialog(this) != true) return;
             try
             {
-                string content = all ? Engine.Json().Serialize(latest) : "NetExplain redacted report\nReview timestamps before sharing. Targets omitted.\n" + String.Join("\n", Evidence.Summary(latest)) + "\n" + String.Join("\n", driftEvents.Select(x => Evidence.Str(x, "timestamp") + " · " + Evidence.Str(x, "summary")));
+                string content = all ? Engine.Json().Serialize(latest) : "NetExplain redacted report\nReview timestamps before sharing. Targets omitted.\n" + String.Join("\n", Evidence.Summary(latest)) + "\n" + String.Join("\n", Evidence.Rows(Evidence.Get(latest, "config_drift")).Select(x => Evidence.Str(x, "timestamp") + " · " + Evidence.Str(x, "summary")));
                 using (var stream = new FileStream(dialog.FileName, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 using (var writer = new StreamWriter(stream, new UTF8Encoding(false))) writer.Write(content);
                 status.Text = "Report saved.";
