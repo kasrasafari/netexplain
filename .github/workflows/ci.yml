@@ -29,8 +29,8 @@ jobs:
           NETEXPLAIN_REQUIRE_LOOPBACK: "1"
         run: |
           set -euo pipefail
-          unformatted=$(gofmt -l ./*.go ./internal/netexplain/*.go)
-          if [[ -n "$unformatted" ]]; then gofmt -d ./*.go ./internal/netexplain/*.go; exit 1; fi
+          unformatted=$(gofmt -l ./*.go ./internal/netexplain/*.go ./cmd/netexplain-engine/*.go)
+          if [[ -n "$unformatted" ]]; then gofmt -d ./*.go ./internal/netexplain/*.go ./cmd/netexplain-engine/*.go; exit 1; fi
           go mod verify
           go mod tidy -diff
           go vet ./...
@@ -49,9 +49,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p .local/windows-smoke
-          go build -mod=readonly -buildvcs=false -trimpath -ldflags='-s -w' -o .local/windows-smoke/NetExplain-Windows-x64.exe .
-          test "$(.local/windows-smoke/NetExplain-Windows-x64.exe --version | tr -d '\r')" = 'NetExplain 1.2.0'
-          .local/windows-smoke/NetExplain-Windows-x64.exe --help
+          go build -mod=readonly -buildvcs=false -trimpath -ldflags='-s -w' -o .local/windows-smoke/NetExplain-Windows-x64.exe ./cmd/netexplain-engine
+          test "$(.local/windows-smoke/NetExplain-Windows-x64.exe --version | tr -d '\r')" = 'NetExplain 2.0.0'
           node --check internal/netexplain/dashboard/app.js
           node --check internal/netexplain/dashboard/logic.js
           node --test scripts/test-dashboard.cjs
@@ -111,11 +110,9 @@ jobs:
 
   downloadable-preview:
     needs: [release-gate]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/development-v3' || github.ref == 'refs/heads/development-v4' || github.ref == 'refs/heads/development-v5' || github.ref == 'refs/heads/main') && needs.release-gate.result == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    permissions:
-      contents: read
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/native-desktop-v2' || github.ref == 'refs/heads/main') && needs.release-gate.result == 'success'
+    runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -124,26 +121,41 @@ jobs:
         with:
           go-version: '1.26.12'
           cache: false
-      - name: Build and verify Windows portable executable
+      - name: Install pinned vulnerability scanner
+        shell: bash
+        run: cd "$RUNNER_TEMP" && go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+      - name: Build native desktop, engine and run desktop unit tests
+        shell: pwsh
+        run: ./scripts/build-desktop.ps1
+      - name: Fresh official source and exact engine vulnerability scan
+        shell: bash
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: '0'
+          GOTOOLCHAIN: local
+          GOPROXY: 'off'
+          GOVCS: '*:off'
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP"
-          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
-          cd "$GITHUB_WORKSPACE"
-          make vulnerability
-          cd .local/release
-          sha256sum -c SHA256SUMS
-          test "$(wc -l < SHA256SUMS)" -eq 1
-          test "$(awk '{print $2}' SHA256SUMS)" = 'NetExplain-Windows-x64.exe'
-          go version -m NetExplain-Windows-x64.exe | grep -E 'GOOS=windows$'
-          go version -m NetExplain-Windows-x64.exe | grep -E 'GOARCH=amd64$'
-      - name: Upload Windows portable preview
+          for mode in source binary; do
+            log=$(mktemp)
+            status=0
+            if [[ "$mode" == source ]]; then
+              govulncheck -db https://vuln.go.dev ./... >"$log" 2>&1 || status=$?
+            else
+              govulncheck -db https://vuln.go.dev -mode=binary .local/native-desktop/package/NetExplain.Engine.exe >"$log" 2>&1 || status=$?
+            fi
+            cat "$log"
+            bash scripts/check-vulnerability-result.sh "$status" "$log"
+          done
+      - name: Upload native desktop package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: NetExplain-v1.2.0-Windows-x64
+          name: NetExplain-v2.0.0-Windows-x64
           path: |
-            .local/release/NetExplain-Windows-x64.exe
-            .local/release/SHA256SUMS
+            .local/native-desktop/release/NetExplain-Windows-x64.zip
+            .local/native-desktop/release/SHA256SUMS
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 30
@@ -152,84 +164,15 @@ jobs:
     needs: [downloadable-preview]
     if: needs.downloadable-preview.result == 'success'
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: NetExplain-v1.2.0-Windows-x64
+          name: NetExplain-v2.0.0-Windows-x64
           path: portable
-      - name: Verify and exercise the exact portable artifact
+      - name: Verify and exercise exact native desktop artifact
         shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $files = @(Get-ChildItem -LiteralPath portable -Force)
-          if ($files.Count -ne 2) { throw 'Unexpected artifact contents' }
-          $exe = (Get-Item -LiteralPath portable/NetExplain-Windows-x64.exe).FullName
-          $manifest = @(Get-Content -LiteralPath portable/SHA256SUMS)
-          if ($manifest.Count -ne 1 -or $manifest[0] -notmatch '^([0-9a-f]{64})  NetExplain-Windows-x64\.exe$') { throw 'Invalid checksum manifest' }
-          $expected = $Matches[1]
-          if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne $expected) { throw 'Artifact checksum mismatch' }
-          if ((& $exe --version) -ne 'NetExplain 1.2.0' -or $LASTEXITCODE -ne 0) { throw 'Wrong version' }
-          $stdout = Join-Path $env:RUNNER_TEMP 'netexplain-smoke-output.txt'
-          $stderr = Join-Path $env:RUNNER_TEMP 'netexplain-smoke-error.txt'
-          $p = $null
-          $stage = 'dashboard startup'
-          try {
-            $p = Start-Process -FilePath $exe -ArgumentList 'dashboard' -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
-            $origin = $null
-            for ($i = 0; $i -lt 50; $i++) {
-              if ($p.HasExited) { throw 'Dashboard exited prematurely' }
-              $data = Get-Content -LiteralPath $stdout -Raw -ErrorAction SilentlyContinue
-              if ($data -match '(http://127\.0\.0\.1:[0-9]+/)#([0-9a-f]{64})') {
-                $base = $Matches[1]
-                $session = $Matches[2]
-                $origin = $base.TrimEnd('/')
-                break
-              }
-              Start-Sleep -Milliseconds 200
-            }
-            if (-not $origin) { throw 'Dashboard did not start' }
-            $stage = 'embedded assets'
-            foreach ($path in @('', 'style.css', 'logic.js', 'app.js')) {
-              $response = Invoke-WebRequest -Uri ($base + $path) -NoProxy -TimeoutSec 5
-              if ($response.StatusCode -ne 200 -or $response.RawContentLength -le 0) { throw 'Missing dashboard asset' }
-            }
-            $headers = @{ Origin = $origin; 'X-NetExplain-Session' = $session }
-            $payload = ConvertTo-Json -Compress -InputObject @('latency', ([Uri]$origin).Authority)
-            $stage = 'unauthenticated request rejection'
-            $denied = Invoke-WebRequest -Uri ($base + 'api/probe') -Method Post -ContentType 'application/json' -Body $payload -NoProxy -TimeoutSec 5 -SkipHttpErrorCheck
-            if ($denied.StatusCode -ne 403) { throw 'Unauthenticated diagnostic was not rejected' }
-            $stage = 'authorized loopback diagnostic'
-            $result = Invoke-RestMethod -Uri ($base + 'api/probe') -Method Post -Headers $headers -ContentType 'application/json' -Body $payload -NoProxy -TimeoutSec 45
-            if ($result.summary.attempted -ne 10 -or $result.summary.succeeded -ne 10) { throw 'Loopback diagnostic failed' }
-            $stage = 'native Windows ICMP through dashboard'
-            $pathPayload = ConvertTo-Json -Compress -InputObject @('path-sample', '127.0.0.1', '127.0.0.2')
-            $echo = Invoke-RestMethod -Uri ($base + 'api/probe') -Method Post -Headers $headers -ContentType 'application/json' -Body $pathPayload -NoProxy -TimeoutSec 10
-            if ($echo.a.status -ne 'REPLY' -or $null -eq $echo.a.rtt_ms -or $echo.a.rtt_ms -lt 0) { throw 'Native ICMP loopback failed' }
-            $limited = Invoke-WebRequest -Uri ($base + 'api/probe') -Method Post -Headers $headers -ContentType 'application/json' -Body $pathPayload -NoProxy -TimeoutSec 5 -SkipHttpErrorCheck
-            if ($limited.StatusCode -ne 429) { throw 'Path rate limit failed' }
-            $stage = 'actual browser dashboard interaction'
-            Start-Sleep -Seconds 3
-            $browser = @(
-              (Join-Path $env:ProgramFiles 'Google/Chrome/Application/chrome.exe'),
-              (Join-Path ${env:ProgramFiles(x86)} 'Microsoft/Edge/Application/msedge.exe')
-            ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-            if (-not $browser) { throw 'No existing Chrome or Edge on Windows runner' }
-            $env:NETEXPLAIN_BROWSER = $browser
-            $env:NETEXPLAIN_TEST_ORIGIN = $origin
-            $env:NETEXPLAIN_TEST_SESSION = $session
-            node scripts/browser-smoke.cjs
-            if ($LASTEXITCODE -ne 0) { throw 'Browser smoke failed' }
-            Write-Host "Verified Windows artifact SHA256: $expected"
-            Write-Host 'PASS: portable executable, dashboard assets, session authorization and end-to-end loopback diagnosis'
-          } catch {
-            throw "Windows portable dashboard smoke test failed: $stage"
-          } finally {
-            if ($p -and -not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
-            if ($p) { $p.WaitForExit(5000) | Out-Null; $p.Dispose() }
-            Remove-Item Env:NETEXPLAIN_TEST_SESSION,Env:NETEXPLAIN_TEST_ORIGIN,Env:NETEXPLAIN_BROWSER -ErrorAction SilentlyContinue
-            Remove-Item -LiteralPath $stdout, $stderr -Force -ErrorAction SilentlyContinue
-          }
+        run: ./scripts/smoke-desktop.ps1 -Artifact portable

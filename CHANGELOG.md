@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.0.0 (native desktop candidate)
+
+- Native WPF Windows UI with a private Go worker; no browser, WebView or listening IPC socket in the packaged application.
+- Preserve diagnostic modes, incident recording, reversible change verification and redacted reporting.
+- Add read-only adapter configuration drift evidence, native evidence tests and exact-ZIP desktop UI smoke tests.
+
 ## v1.2.0
 
 - Add Evidence Lab: an explicitly started, bounded local incident recorder and reversible A/B/A change experiment.

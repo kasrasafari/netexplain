@@ -210,7 +210,7 @@ release() (
     name=NetExplain-Windows-x64.exe
     [[ ! -L $name && ! -d $name ]] || exit 2
     export GOOS=${platform%/*} GOARCH=${platform#*/} CGO_ENABLED=0
-    go build -trimpath -ldflags='-s -w' -o "$name" "$root"
+    go build -trimpath -ldflags='-s -w' -o "$name" "$root/cmd/netexplain-engine"
     metadata=$(go version -m "$name")
     [[ ${metadata%%$'\n'*} == "$name: go1.26.12" ]] || exit 2
     if [[ $mode != diagnostic ]]; then

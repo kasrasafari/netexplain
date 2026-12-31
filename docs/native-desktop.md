@@ -1,0 +1,26 @@
+# Native Windows desktop architecture (2.0.0)
+
+The portable package uses a native WPF window targeting .NET Framework 4.8 (Windows 10/11 x64) and a Go worker. It has no WebView, browser navigation, HTTP listening socket, web bridge, runtime npm packages or third-party application dependencies. This is a desktop development candidate until all exact-artifact CI jobs pass; no code-signing certificate is claimed.
+
+The Windows UI starts only the fixed sibling NetExplain.Engine.exe after matching its SHA256 against the engine identity compiled into the WPF assembly. It passes a constant argument, uses redirected private standard streams and no shell. The Go worker accepts only bounded JSON lines with typed method/args, dispatches two fixed prevalidated in-process diagnostic routes, refuses arbitrary URLs as IPC paths, limits response size, and never starts the legacy dashboard listener. The original source CLI and browser tests remain for compatibility; the distributed worker has only --version and native-worker. The private pipes are not a privilege boundary against another process running as the same Windows account. No elevated privileges, drivers or adapter configuration writes are required. On close the desktop terminates its worker and the finite sessions expire; no telemetry or automatic persistence.
+
+## Evidence and operator workflows
+
+- All existing diagnostic modes: connection health, dual-stack website diagnosis, ICMP live stability/gaming/calls, DNS resolver benchmarks, TCP connect and stability, authorized UDP echo, manual VPN/load comparison and byte/time-capped download comparison.
+- Incident recorder: paired numeric TCP, shared private next hop, dual IPv4 echoes, fixed system reference DNS, frozen initial 12-round median/MAD threshold, user markers and sampled symptom groups (not proof of ISP fault).
+- Change verification: three manually labeled A/B/A windows with exactly eight rounds each, same endpoints and bounded time gaps. Distinguishes unavailable observations, unstable baseline, conservative response/delay improvements and trade-offs, no causal or statistical-significance claims.
+- Adapter configuration drift evidence: read-only local snapshots of interface identity, type, status, unicast addresses, gateway and DNS, normalized for equality. Counts and categories of changed adapters are recorded at sample polling times. No address or adapter identifier is exported in the redacted summary. A configuration change near a network symptom can motivate a hypothesis, not prove causation. Short changes between snapshots may be missed, and configured gateways are not a complete routing table.
+- Private reports use explicit allowlisted values and omit target addresses and free text. Full JSON requires confirmation; no silent overwrites. Review timestamps before sharing.
+
+## Security research and controls
+
+- Microsoft WebView2 security guidance: https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/security — native WPF deliberately eliminates WebView IPC, untrusted navigation, origin confusion and browser permission exposure. Wails advisories such as https://github.com/wailsapp/wails/security/advisories/GHSA-47hv-j4px-h3c9 and https://github.com/wailsapp/wails/security/advisories/GHSA-c8qg-xhgr-798r illustrate origin and command-injection risks avoided by this design.
+- Microsoft DLL security: https://learn.microsoft.com/windows/win32/dlls/dynamic-link-library-security and https://learn.microsoft.com/windows/win32/api/libloaderapi/nf-libloaderapi-setdefaultdlldirectories — use restricted system DLL search after process startup; verify worker digest and hold a read-only non-write-shared handle during its lifetime. Users must verify the archive digest and trust their extraction location. The unsigned launcher itself cannot authenticate its own provenance.
+- OWASP Deserialization Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html — JSON dictionaries/primitive types only, strict Go decoding, no .NET type resolver, BinaryFormatter or untrusted XAML.
+- Microsoft .NET Framework requirements: https://learn.microsoft.com/dotnet/framework/install/guide-for-developers — rely on patched OS-provided .NET Framework 4.8 or newer; system security updates are outside application control.
+- Preserve the original destination policy, limits, TLS validation, DNS pinning, authorization, no proxy/redirect traversal, source/binary Go vulnerability scans, race tests, lint, secret scans, fuzzing and 90% coverage gate. Additional native C# evidence tests and native UI Automation smoke test validate the tested ZIP.
+- No code can guarantee absence of all vulnerabilities. Independent penetration testing, actual Windows 10 hardware and real-world incident precision/recall remain limitations.
+
+## Release gate
+
+Require the exact development and main revisions to pass both Windows Go matrix jobs, analysis, vulnerabilities, release gate, native package build and Windows artifact smoke. The package contains NetExplain.exe, NetExplain.Engine.exe and an internal SHA256SUMS. The outer SHA256SUMS verifies the ZIP. Release publishing must download the exact main tested package, validate both checksum layers and fresh official Go engine vulnerability scan; never rebuild or substitute untested WPF files. Preserve prior releases.
