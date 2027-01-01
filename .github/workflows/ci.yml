@@ -145,20 +145,10 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $reports = @(Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP 'netexplain-sarif') -Filter '*.sarif' -File -Recurse)
-          if ($reports.Count -eq 0) { throw 'No CodeQL SARIF report' }
-          $runCount = 0
-          $findings = 0
-          foreach ($report in $reports) {
-            $sarif = Get-Content -Raw -LiteralPath $report.FullName | ConvertFrom-Json
-            foreach ($run in $sarif.runs) {
-              if ($run.tool.driver.name -notlike '*CodeQL*' -or @($run.tool.driver.rules).Count -eq 0) { throw 'Invalid CodeQL report' }
-              $runCount++
-              foreach ($finding in $run.results) { if ($null -ne $finding) { Write-Host "$($finding.ruleId): $($finding.message.text)"; $findings++ } }
-            }
-          }
-          if ($runCount -eq 0 -or $findings -ne 0) { throw "C# security analysis findings: $findings" }
-          Write-Host 'PASS: C# CodeQL security-extended analysis'
+          python scripts/test_codeql_sarif.py
+          if ($LASTEXITCODE -ne 0) { throw 'CodeQL gate regression tests failed' }
+          python scripts/check-codeql-sarif.py (Join-Path $env:RUNNER_TEMP 'netexplain-sarif/csharp.sarif')
+          if ($LASTEXITCODE -ne 0) { throw 'C# security analysis did not pass' }
       - name: Fresh official source and exact engine vulnerability scan
         shell: bash
         env:
