@@ -1,6 +1,11 @@
 # Changelog
 
-## v2.0.0 (native desktop candidate)
+## v2.0.1
+
+- Explain every diagnostic in the desktop UI: what it checks, how to use it, and how to interpret the result without overstating the evidence.
+- Label measurement duration, clarify export and session history, and verify all 15 guide states with native UI Automation before release.
+
+## v2.0.0
 
 - Native WPF Windows UI with a private Go worker; no browser, WebView or listening IPC socket in the packaged application.
 - Preserve diagnostic modes, incident recording, reversible change verification and redacted reporting.

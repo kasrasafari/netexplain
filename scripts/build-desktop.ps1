@@ -20,7 +20,7 @@ $env:GOPROXY = 'off'
 $env:GOVCS = '*:off'
 & go build -mod=readonly -buildvcs=false -trimpath '-ldflags=-s -w' -o $engine ./cmd/netexplain-engine
 if ($LASTEXITCODE -ne 0) { throw 'Go engine build failed' }
-if ((& $engine --version) -ne 'NetExplain 2.0.0') { throw 'Wrong engine version' }
+if ((& $engine --version) -ne 'NetExplain 2.0.1') { throw 'Wrong engine version' }
 $hash = (Get-FileHash -LiteralPath $engine -Algorithm SHA256).Hash
 $identity = Join-Path $base 'EngineIdentity.cs'
 [IO.File]::WriteAllText($identity, "namespace NetExplain.Desktop { internal static class BuildIdentity { internal const string EngineSha256 = `"$hash`"; } }", [Text.UTF8Encoding]::new($false))

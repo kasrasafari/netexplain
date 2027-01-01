@@ -64,7 +64,43 @@ try {
     $p = Start-Process -FilePath (Join-Path $dir 'NetExplain.exe') -PassThru
     $handle = Wait-Until { $p.Refresh(); if ($p.MainWindowHandle -ne 0) { $p.MainWindowHandle } } 30
     $window = [Windows.Automation.AutomationElement]::FromHandle($handle)
-    if ($window.Current.Name -notlike 'NetExplain 2.0*') { throw 'Wrong window title' }
+    if ($window.Current.Name -ne 'NetExplain 2.0.1') { throw 'Wrong window title' }
+    $guides = [ordered]@{
+        'health' = @('Connection health','two authorized website URLs','shared issue')
+        'recorder' = @('Incident recorder','Mark incident','temporal association')
+        'proof' = @('Verify a network change','Restore the original state only if safe','not causal proof')
+        'watch' = @('Live stability','without ports','not proof of packet loss')
+        'gaming' = @('Gaming & calls','alongside your game or call','actual protocol RTT')
+        'diagnose' = @('Website diagnosis','affected site''s URL','not followed')
+        'dns-rank' = @('Compare DNS','without https://','privacy or security ranking')
+        'vpn' = @('VPN comparison','Change only your VPN state','observational')
+        'load' = @('Manual load comparison','while idle','does not establish saturation')
+        'load-test' = @('Bounded download test','direct HTTPS file URL','upload bufferbloat')
+        'latency' = @('TCP connect time','numeric IP address and port','not ICMP RTT')
+        'monitor' = @('TCP stability','authorized service','not directly measure packet loss')
+        'udp-echo' = @('UDP echo','permission to test','not a game protocol')
+        'dns-benchmark' = @('Custom DNS resolver','bracket notation','do not rank resolver')
+        'inventory' = @('Adapter change evidence','without switching sections','not a complete routing table')
+    }
+    $observed = @()
+    foreach ($key in $guides.Keys) {
+        $expectedGuide = $guides[$key]
+        Click "Mode_$key"
+        Wait-Until {
+            $heading = Find 'ModeHeading'; $purpose = Find 'GuidePurpose'
+            $steps = Find 'GuideSteps'; $read = Find 'GuideInterpretation'
+            if ($heading -and $purpose -and $steps -and $read -and
+                $heading.Current.Name -eq $expectedGuide[0] -and
+                $purpose.Current.Name.Length -gt 20 -and
+                $steps.Current.Name.Contains($expectedGuide[1]) -and
+                $read.Current.Name.Contains($expectedGuide[2])) { $true }
+        } | Out-Null
+        $observed += (Find 'GuidePurpose').Current.Name
+    }
+    if (@($observed | Sort-Object -Unique).Count -ne 15) { throw 'Missing or repeated mode guide' }
+    $idleChildren = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($p.Id)" | Where-Object Name -eq 'NetExplain.Engine.exe')
+    if ($idleChildren.Count -ne 0) { throw 'Guide navigation unexpectedly started a worker' }
+    Write-Host 'PASS: all 15 native mode guides visible, distinct and accessible without starting measurements'
     Click 'Mode_latency'
     Target 'TargetA' "127.0.0.1:$port"
     Authorize

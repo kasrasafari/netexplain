@@ -31,6 +31,12 @@ namespace NetExplain.Desktop
             var recording = new Dictionary<string,object> { { "rounds", new[] { round } }, { "marks", new[] { "2026-12-31T12:00:00Z" } }, { "target", "secret.invalid" } };
             string summary = String.Join("\n", Evidence.Summary(recording));
             Check(summary.Contains("Completed observations: 1") && summary.Contains("21.0 ms") && summary.Contains("User marked") && !summary.Contains("198.51.100.1") && !summary.Contains("secret.invalid"), "recorder evidence timeline and redaction");
+            var modes = ModeCatalog.All();
+            Check(modes.Length == 15 && modes.Select(m => m.Key).Distinct().Count() == 15, "all fifteen mode keys");
+            Check(modes.All(m => !String.IsNullOrWhiteSpace(m.Purpose) && !String.IsNullOrWhiteSpace(m.Steps) && !String.IsNullOrWhiteSpace(m.Interpretation)), "purpose, steps and interpretation for each mode");
+            Check(modes.Select(m => m.Steps).Distinct().Count() == 15 && modes.Select(m => m.Interpretation).Distinct().Count() == 15, "mode-specific guidance");
+            Check(modes.Single(m => m.Key == "inventory").Steps.Contains("without switching") && modes.Single(m => m.Key == "proof").Steps.Contains("only if safe") && modes.Single(m => m.Key == "udp-echo").Steps.Contains("permission"), "critical guidance");
+            Console.WriteLine("PASS: all 15 mode guides are complete and distinct");
             Console.WriteLine("PASS: native desktop comparison, abstention, redaction and local configuration drift");
             return 0;
         }

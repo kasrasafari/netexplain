@@ -37,13 +37,6 @@ namespace NetExplain.Desktop
         }
     }
 
-    internal sealed class Mode
-    {
-        internal readonly string Key, Title, Description, LabelA, ValueA, LabelB, ValueB;
-        internal Mode(string key, string title, string desc, string la, string a, string lb = "", string b = "")
-        { Key = key; Title = title; Description = desc; LabelA = la; ValueA = a; LabelB = lb; ValueB = b; }
-    }
-
     internal sealed class Workspace : Window
     {
         private static readonly Brush BackgroundBrush = ColorBrush("#0C1220");
@@ -56,26 +49,11 @@ namespace NetExplain.Desktop
         private static readonly Brush Blue = ColorBrush("#8BB8FF");
         private static readonly Brush Amber = ColorBrush("#F4C177");
 
-        private readonly Mode[] modes = {
-            new Mode("health","Connection health","Compare two websites and independent IPv4 controls. DNS, TCP, TLS and HTTP observations.","Website A","https://example.com","Website B","https://www.google.com"),
-            new Mode("recorder","Incident recorder","Detect sampled interruptions across two numeric TCP controls, IPv4 echo and system DNS. Mark the moment an issue occurs.","Target A · IPv4:port","1.1.1.1:443","Target B · IPv4:port","8.8.8.8:443"),
-            new Mode("proof","Verify a network change","Measure A, one manual change B, and restored A; eight rounds each. Restore only if safe. This is not a causal proof.","Target A · IPv4:port","1.1.1.1:443","Target B · IPv4:port","8.8.8.8:443"),
-            new Mode("watch","Live stability","Native IPv4 echo to two references and shared private next hop. Measures reply time, not raw packet loss.","IPv4 A","1.1.1.1","IPv4 B","8.8.8.8"),
-            new Mode("gaming","Gaming & calls","Watch reference ICMP delay, variation and nonresponses alongside actual in-game or call statistics.","IPv4 A","1.1.1.1","IPv4 B","8.8.8.8"),
-            new Mode("diagnose","Website diagnosis","Compare an affected website against an authorized reference. TLS validation and bounded HTTP; no redirect traversal.","Affected website","","Control website","https://example.com"),
-            new Mode("dns-rank","Compare DNS","Compare system, Cloudflare, Google and Quad9 for a public domain. Caching can affect results.","Public domain","example.com"),
-            new Mode("vpn","VPN comparison","Measure TCP before and after a user-controlled VPN change. No automatic changes; use the reversible experiment for stronger evidence.","IPv4:port","1.1.1.1:443"),
-            new Mode("load","Manual load comparison","Measure TCP idle and under a user-controlled load. Does not prove saturation.","IPv4:port","1.1.1.1:443"),
-            new Mode("load-test","Bounded download test","Compare latency during an authorized HTTPS download capped at 16 MiB and 12 seconds. No upload or saturation claim.","IPv4:port","1.1.1.1:443","Authorized HTTPS file URL",""),
-            new Mode("latency","TCP connect time","Ten bounded TCP connect-and-close operations.","Numeric IP:port","1.1.1.1:443"),
-            new Mode("monitor","TCP stability","Thirty bounded TCP connections; median, P95, adjacent variation and failures.","Numeric IP:port","1.1.1.1:443"),
-            new Mode("udp-echo","UDP echo","Authorized compatible echo service only. Not a game protocol or one-way loss measurement.","Numeric IP:port",""),
-            new Mode("dns-benchmark","Custom DNS resolver","Compare system lookup against an explicitly authorized IPv4/IPv6 resolver on port 53.","Public domain","example.com","Resolver IP:53","1.1.1.1:53"),
-            new Mode("inventory","Adapter change evidence","Compare local adapter status, addresses, gateways and DNS configuration. No traffic or system changes.","","","","")
-        };
+        private readonly Mode[] modes = ModeCatalog.All();
 
         private readonly StackPanel menu = new StackPanel();
         private readonly TextBlock heading = Text("", 29, White), description = Text("", 14, Muted), status = Text("Ready", 14, Accent);
+        private readonly TextBlock guideSteps = Text("", 14, White), guideRead = Text("", 13, Muted), durationLabel = Text("Duration (minutes)", 13, Muted);
         private readonly TextBlock labelA = Text("", 13, Muted), labelB = Text("", 13, Muted), phase = Text("", 15, Blue);
         private readonly TextBox first = Input("TargetA"), second = Input("TargetB");
         private readonly ComboBox duration = new ComboBox { MinHeight = 38, Width = 134, FontSize = 14 };
@@ -98,7 +76,7 @@ namespace NetExplain.Desktop
 
         internal Workspace()
         {
-            Title = "NetExplain 2.0"; Width = 1230; Height = 830; MinWidth = 920; MinHeight = 650;
+            Title = "NetExplain 2.0.1"; Width = 1230; Height = 830; MinWidth = 920; MinHeight = 650;
             WindowStartupLocation = WindowStartupLocation.CenterScreen; Background = BackgroundBrush;
             FontFamily = new FontFamily("Segoe UI"); Foreground = White;
             var grid = new Grid();
@@ -120,7 +98,16 @@ namespace NetExplain.Desktop
             Grid.SetColumn(sideScroll, 0); grid.Children.Add(sideScroll);
             var main = new StackPanel { Margin = new Thickness(26, 22, 30, 30) };
             Grid.SetColumn(main, 1);
-            main.Children.Add(heading); main.Children.Add(description);
+            main.Children.Add(heading);
+            AutomationProperties.SetAutomationId(heading, "ModeHeading");
+            var guide = new StackPanel();
+            guide.Children.Add(Text("What this checks", 13, Accent, true)); guide.Children.Add(description);
+            guide.Children.Add(Text("How to use", 13, Accent, true, 8)); guide.Children.Add(guideSteps);
+            guide.Children.Add(Text("How to read results", 13, Accent, true, 8)); guide.Children.Add(guideRead);
+            AutomationProperties.SetAutomationId(description, "GuidePurpose");
+            AutomationProperties.SetAutomationId(guideSteps, "GuideSteps");
+            AutomationProperties.SetAutomationId(guideRead, "GuideInterpretation");
+            main.Children.Add(Card(guide));
             var setup = new StackPanel();
             setup.Children.Add(phase);
             targetA.Children.Add(labelA); targetA.Children.Add(first); targetB.Children.Add(labelB); targetB.Children.Add(second);
@@ -130,16 +117,18 @@ namespace NetExplain.Desktop
             fields.Children.Add(targetA); Grid.SetColumn(targetB, 1); fields.Children.Add(targetB); setup.Children.Add(fields);
             duration.ItemsSource = new[] { "1", "5", "15", "60" }; duration.SelectedIndex = 1;
             AutomationProperties.SetAutomationId(duration, "Duration");
-            setup.Children.Add(duration); setup.Children.Add(consent); AutomationProperties.SetAutomationId(consent, "Consent");
+            AutomationProperties.SetName(duration, "Duration in minutes");
+            setup.Children.Add(durationLabel); setup.Children.Add(duration); setup.Children.Add(consent); AutomationProperties.SetAutomationId(consent, "Consent");
             var buttons = new WrapPanel(); buttons.Children.Add(start); buttons.Children.Add(stop); buttons.Children.Add(mark); setup.Children.Add(buttons);
             setup.Children.Add(status); AutomationProperties.SetAutomationId(status, "Status");
             main.Children.Add(Card(setup));
             var resultPanel = new StackPanel(); resultPanel.Children.Add(Text("Results", 20, White, true));
             resultPanel.Children.Add(chart); resultPanel.Children.Add(results); AutomationProperties.SetAutomationId(results, "Results");
             var export = new WrapPanel(); export.Children.Add(redacted); export.Children.Add(full); export.Children.Add(clear); resultPanel.Children.Add(export);
+            resultPanel.Children.Add(Text("Save redacted for sharing without target addresses; review timestamps. Save JSON includes technical details and may contain private information. Clear results removes the in-memory history.", 12, Muted));
             var expander = new Expander { Header = "Technical JSON · may contain private addresses", Foreground = Muted, Content = raw, Margin = new Thickness(0, 8, 0, 0) };
             resultPanel.Children.Add(expander); main.Children.Add(Card(resultPanel));
-            var historyPanel = new StackPanel(); historyPanel.Children.Add(Text("Session history", 18, White, true)); historyPanel.Children.Add(history); main.Children.Add(Card(historyPanel));
+            var historyPanel = new StackPanel(); historyPanel.Children.Add(Text("Session history", 18, White, true)); historyPanel.Children.Add(Text("Select a previous result to review this session. History stays in memory until cleared or the app closes.", 12, Muted)); historyPanel.Children.Add(history); main.Children.Add(Card(historyPanel));
             var scroll = new ScrollViewer { Content = main, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
             Grid.SetColumn(scroll, 1); grid.Children.Add(scroll); Content = grid;
             start.Click += async delegate { await Run(); };
@@ -185,12 +174,14 @@ namespace NetExplain.Desktop
         {
             if (active != null) return;
             mode = m; baseline = null; windows.Clear(); latest = null; lastConfig = null; driftEvents.Clear();
-            heading.Text = m.Title; description.Text = m.Description; phase.Text = m.Key == "proof" ? "Phase 1 / 3 · original state" : "";
+            heading.Text = m.Title; description.Text = m.Purpose; guideSteps.Text = m.Steps; guideRead.Text = m.Interpretation; phase.Text = m.Key == "proof" ? "Phase 1 / 3 · original state" : "";
             first.Text = m.ValueA; second.Text = m.ValueB; labelA.Text = m.LabelA; labelB.Text = m.LabelB;
             AutomationProperties.SetName(first, m.LabelA); AutomationProperties.SetName(second, m.LabelB);
+            AutomationProperties.SetHelpText(first, m.Steps); AutomationProperties.SetHelpText(second, m.Steps);
             targetA.Visibility = m.LabelA.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             targetB.Visibility = m.LabelB.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             duration.Visibility = new[] { "recorder", "watch", "gaming" }.Contains(m.Key) ? Visibility.Visible : Visibility.Collapsed;
+            durationLabel.Visibility = duration.Visibility;
             duration.ItemsSource = m.Key == "recorder" ? new[] { "1", "5", "15", "60" } : new[] { "1", "5", "15" };
             duration.SelectedIndex = 1; consent.IsChecked = false; consent.Visibility = m.Key == "inventory" ? Visibility.Collapsed : Visibility.Visible;
             start.Content = m.Key == "proof" ? "Measure original state" : "Run check"; status.Text = "Ready";

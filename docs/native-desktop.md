@@ -1,10 +1,12 @@
-# Native Windows desktop architecture (2.0.0)
+# Native Windows desktop architecture (2.0.1)
 
 The portable package uses a native WPF window targeting .NET Framework 4.8 (Windows 10/11 x64) and a Go worker. It has no WebView, browser navigation, HTTP listening socket, web bridge, runtime npm packages or third-party application dependencies. No code-signing certificate is claimed. Release publication requires all exact-artifact CI jobs to pass.
 
 The Windows UI starts only the fixed sibling NetExplain.Engine.exe after matching its SHA256 against the engine identity compiled into the WPF assembly. It passes a constant argument, uses redirected private standard streams and no shell. The Go worker accepts only bounded JSON lines with typed method/args, dispatches two fixed prevalidated in-process diagnostic routes, refuses arbitrary URLs as IPC paths, limits response size, and never starts the legacy dashboard listener. The original source CLI and browser tests remain for compatibility; the distributed worker has only --version and native-worker. The private pipes are not a privilege boundary against another process running as the same Windows account. No elevated privileges, drivers or adapter configuration writes are required. On close the desktop terminates its worker and the finite sessions expire; no telemetry or automatic persistence.
 
 ## Evidence and operator workflows
+
+Every desktop diagnostic has inline purpose, steps and result interpretation, with accessible labels for keyboard and assistive-technology users. CI checks all 15 guide states without starting probes.
 
 - All existing diagnostic modes: connection health, dual-stack website diagnosis, ICMP live stability/gaming/calls, DNS resolver benchmarks, TCP connect and stability, authorized UDP echo, manual VPN/load comparison and byte/time-capped download comparison.
 - Incident recorder: paired numeric TCP, shared private next hop, dual IPv4 echoes, fixed system reference DNS, frozen initial 12-round median/MAD threshold, user markers and sampled symptom groups (not proof of ISP fault).

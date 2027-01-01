@@ -29,6 +29,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="Engine.cs" />
     <Compile Include="Evidence.cs" />
+    <Compile Include="ModeCatalog.cs" />
     <Compile Include="$(EngineHashSource)" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

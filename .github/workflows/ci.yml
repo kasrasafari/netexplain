@@ -50,7 +50,7 @@ jobs:
           set -euo pipefail
           mkdir -p .local/windows-smoke
           go build -mod=readonly -buildvcs=false -trimpath -ldflags='-s -w' -o .local/windows-smoke/NetExplain-Windows-x64.exe ./cmd/netexplain-engine
-          test "$(.local/windows-smoke/NetExplain-Windows-x64.exe --version | tr -d '\r')" = 'NetExplain 2.0.0'
+          test "$(.local/windows-smoke/NetExplain-Windows-x64.exe --version | tr -d '\r')" = 'NetExplain 2.0.1'
           node --check internal/netexplain/dashboard/app.js
           node --check internal/netexplain/dashboard/logic.js
           node --test scripts/test-dashboard.cjs
@@ -110,7 +110,7 @@ jobs:
 
   downloadable-preview:
     needs: [release-gate]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/native-desktop-v2' || github.ref == 'refs/heads/main') && needs.release-gate.result == 'success'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/native-guides-v2.0.1' || github.ref == 'refs/heads/main') && needs.release-gate.result == 'success'
     runs-on: windows-latest
     timeout-minutes: 45
     permissions:
@@ -174,7 +174,7 @@ jobs:
       - name: Upload native desktop package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: NetExplain-v2.0.0-Windows-x64
+          name: NetExplain-v2.0.1-Windows-x64
           path: |
             .local/native-desktop/release/NetExplain-Windows-x64.zip
             .local/native-desktop/release/SHA256SUMS
@@ -193,7 +193,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: NetExplain-v2.0.0-Windows-x64
+          name: NetExplain-v2.0.1-Windows-x64
           path: portable
       - name: Verify and exercise exact native desktop artifact
         shell: powershell

@@ -25,6 +25,7 @@
     <Reference Include="PresentationFramework" />
     <Compile Include="Tests.cs" />
     <Compile Include="Evidence.cs" />
+    <Compile Include="ModeCatalog.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
