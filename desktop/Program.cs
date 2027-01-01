@@ -57,7 +57,7 @@ namespace NetExplain.Desktop
         private readonly TextBlock labelA = Text("", 13, Muted), labelB = Text("", 13, Muted), phase = Text("", 15, Blue);
         private readonly TextBox first = Input("TargetA"), second = Input("TargetB");
         private readonly ComboBox duration = new ComboBox { MinHeight = 38, Width = 134, FontSize = 14 };
-        private readonly CheckBox consent = new CheckBox { Content = "I authorize measurements to the selected destinations.", Foreground = White, FontSize = 13, Margin = new Thickness(0, 12, 0, 12) };
+        private readonly CheckBox consent = new CheckBox { Content = "I authorize the destinations and measurements described above.", Foreground = White, FontSize = 13, Margin = new Thickness(0, 12, 0, 12) };
         private readonly Button start = Action("Run check", "Run", true), stop = Action("Stop", "Stop", false), mark = Action("Mark incident", "Mark", false);
         private readonly Button redacted = Action("Save redacted", "Redacted", false), full = Action("Save JSON", "FullReport", false), clear = Action("Clear results", "Clear", false);
         private readonly StackPanel targetA = new StackPanel(), targetB = new StackPanel(), results = new StackPanel(), history = new StackPanel();

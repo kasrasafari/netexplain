@@ -2,7 +2,7 @@
 
 Windows x64 native desktop network diagnostics. The desktop uses WPF and an isolated Go measurement worker communicating over private pipes. No external browser, localhost web dashboard, subscription, admin rights or network configuration changes.
 
-**Version 2.0.1** · [GitHub Releases](https://github.com/kasrasafari/netexplain/releases). Download the matching version's ZIP and checksum manifest; older release files use a different architecture.
+**Version 2.0.1** · [GitHub Releases](https://github.com/kasrasafari/netexplain/releases). Download the matching version's ZIP and checksum manifest.
 
 ## Windows package
 
